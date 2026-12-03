@@ -161,14 +161,14 @@
         draw(); raf = requestAnimationFrame(step);
       }
       function begin() {
-        over.hidden = true; running = true; sfx.tap(); score = 0; left = TIME; nextWave = 300;
+        over.hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); score = 0; left = TIME; nextWave = 300;
         sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME;
         tick = setInterval(() => { left--; tm.textContent = '⏰ ' + left; if (left <= 0) end(); }, 1000);
       }
       function end() {
         running = false; clearInterval(tick); drawing = false;
         const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1;
-        starCount += st + (hard ? 1 : 0); store.set('stars', starCount); showStars(); sfx.win();
+        starCount += st + (hard ? 1 : 0); store.set('stars', starCount); showStars(); sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
         $('#ovT').textContent = '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
         $('#ovP').innerHTML = ''; $('#ovP').append(score + '점!' + (hard ? ' 🔥 어려움 보너스 ⭐ +1' : '')); $('#go').textContent = '다음 판'; over.dataset.done = '1'; over.hidden = false;
       }

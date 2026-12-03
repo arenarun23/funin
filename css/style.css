@@ -22,3 +22,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .over .txt{font-size:1.2rem;line-height:1.5}
 .btn{background:var(--btn);color:#fff;border-radius:2rem;padding:.4rem 1.6rem;min-height:48px;font-size:1.3rem;box-shadow:0 4px 0 #d9822b}
 @media (max-height:460px){.hint{display:none}#bar{padding:.2rem 0}#bar h1{font-size:1.1rem}.hud{margin:.1rem 0}.over h2{font-size:1.6rem}.over .big{font-size:2rem}.over{gap:.4rem}}
+
+ 은 앱의 <style> 에 넣고, <a> 는 <body> 바로 다음에 넣는다.
+     앱마다 이 자리(왼쪽 위 52×52px)를 비워 주는 CSS 가 따로 필요하다: 제목 줄이면 .top{padding-left:52px}, 패널이면 위쪽 padding 등. -->
+<style>
+/* AIEDU 허브로 가는 아이콘 — 모든 서비스 공통 모양·위치: 페이지 왼쪽 위(body 첫 요소). 앱마다 이 자리를 비워 둔다 */
+.aiedu-home{position:absolute;left:max(8px,env(safe-area-inset-left,0px));top:max(8px,env(safe-area-inset-top,0px));z-index:1000;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:linear-gradient(160deg,#ffe58f,#ffb08e);border:2px solid #fff;box-shadow:0 4px 0 #e2916b,0 5px 8px rgba(74,52,38,.16);transition:transform .14s ease-out,box-shadow .14s ease-out;text-decoration:none;-webkit-tap-highlight-color:transparent}
+.aiedu-home svg{width:30px;height:30px;display:block}
+.aiedu-home:active{transform:translateY(3px);box-shadow:0 1px 0 #e2916b;transition-duration:0s}
+.aiedu-home:focus-visible{outline:3px solid #f08a00;outline-offset:2px}
+
+#bar{padding-left:52px;padding-right:52px}
