@@ -36,3 +36,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .pop.bad{color:#ffb3b3}
 @keyframes popup{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
 @media (prefers-reduced-motion:reduce){.pop{animation-duration:.5s}}
+
+#btnBack{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+#btnBack[hidden]{display:none}
+.round.off{opacity:.55}
+@media (max-width:480px){.mode{padding:.2rem .6rem;font-size:max(14px,.95rem)}#bar{gap:.35rem}}
+.mode{white-space:nowrap}
+@media (max-width:480px){.mode{padding:.2rem .45rem;font-size:max(14px,.9rem)}.modes{gap:.25rem}}

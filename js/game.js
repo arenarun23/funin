@@ -11,31 +11,17 @@
   };
   const pick = (a) => a[(Math.random() * a.length) | 0];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  let soundOn = store.get('sound', true), ac = null, starCount = store.get('stars', 0), hardMode = !!store.get('hard', false);
-  function tone(f, t0, d, type, v) {
-    if (!soundOn) return;
-    try {
-      if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
-      if (!ac) return; if (ac.state === 'suspended') ac.resume();
-      const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + t0;
-      o.type = type || 'sine'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, s); g.gain.linearRampToValueAtTime(v || 0.15, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + d);
-      o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + d + 0.03);
-    } catch (e) {}
-  }
-  const sfx = {
-    tap: () => tone(660, 0, 0.08, 'triangle'),
-    pop: () => { tone(520, 0, 0.1, 'square', 0.07); tone(780, 0.03, 0.08, 'triangle', 0.05); },
-    bad: () => { tone(160, 0, 0.3, 'sawtooth', 0.09); tone(90, 0.04, 0.35, 'square', 0.06); },
-    ok: () => { tone(660, 0, 0.12, 'triangle'); tone(880, 0.1, 0.18, 'triangle'); },
-    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.28, 'triangle')),
-  };
-
+  // 단계: 0 쉬움 / 1 보통 / 2 어려움. 단계가 오를수록 한 번에 나오는 과일 수(범위 안에서 무작위)와 폭탄 수가 늘고 더 빨라진다.
+  let soundOn = store.get('sound', true), musicOn = store.get('music', true), starCount = store.get('stars', 0);
+  let level = store.get('level', store.get('hard', false) ? 2 : 0);
+  const A_ = window.NinjaAudio; A_.setEnabled(() => soundOn);
+  const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish() };
   const TIME = 40;
-  const MODE = {
-    easy: { g: 0.95, gap: 1250, wave: [1, 2], bomb: 0.06, thr: [20, 10] },
-    hard: { g: 1.5, gap: 820, wave: [1, 3], bomb: 0.2, thr: [34, 18] },
-  };
+  const MODE = [
+    { g: 0.95, gap: 1300, wave: [1, 2], bomb: 0.05, maxBomb: 1, thr: [18, 9], bonus: 0 },
+    { g: 1.2, gap: 1000, wave: [2, 3], bomb: 0.14, maxBomb: 1, thr: [28, 14], bonus: 1 },
+    { g: 1.5, gap: 780, wave: [2, 5], bomb: 0.26, maxBomb: 2, thr: [42, 22], bonus: 2 },
+  ];
 
   // ───── 과일 모양: 반지름(r)-높이(y) 윤곽선. 아래(0,-)에서 위(0,+)까지 돌려서(Lathe) 만든다 ─────
   const ellipse = (ry, n = 20) => { const a = []; for (let i = 0; i <= n; i++) { const t = -Math.PI / 2 + (Math.PI * i) / n; a.push([Math.max(0, Math.cos(t)), ry * Math.sin(t)]); } return a; };
@@ -63,6 +49,7 @@
     if (k.rindRing) { outline(.93); c.fillStyle = k.rindRing; c.fill(); }
     outline(k.rindRing ? .86 : .92); const g = c.createRadialGradient(X(0), Y(0), 4, X(0), Y(0), S * .5); g.addColorStop(0, k.flesh); g.addColorStop(1, k.flesh); c.fillStyle = g; c.fill();
     c.save(); outline(k.rindRing ? .86 : .92); c.clip();
+    for (let i = 0; i < 700; i++) { c.globalAlpha = rnd(.05, .18); c.fillStyle = Math.random() < .5 ? '#ffffff' : '#000000'; c.beginPath(); c.ellipse(rnd(0, S), rnd(0, S), rnd(1, 4), rnd(1, 2.5), rnd(0, 3), 0, 6.3); c.fill(); } c.globalAlpha = 1;
     if (k.segs) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(Math.cos(a) * 1.2), Y(Math.sin(a) * 1.2)); c.stroke(); } c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(X(0), Y(0), 8, 0, 6.3); c.fill(); }
     if (k.core) { c.fillStyle = '#f1e6a6'; c.beginPath(); c.ellipse(X(0), Y(0), S * .09, S * .17, 0, 0, 6.3); c.fill(); c.fillStyle = '#5b3a22'; [[-.05, .05], [.05, .05], [-.04, -.08], [.04, -.08]].forEach(([x, y]) => { c.beginPath(); c.ellipse(X(x), Y(y), 4, 7, 0, 0, 6.3); c.fill(); }); }
     if (k.seeds) { c.fillStyle = '#2b1b14'; for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.28, r = i % 2 ? .3 : .5; c.beginPath(); c.ellipse(X(Math.cos(a) * r), Y(Math.sin(a) * r * .85), 4, 8, a + 1.57, 0, 6.3); c.fill(); } }
@@ -70,8 +57,63 @@
     if (k.pit) { c.fillStyle = '#b8743a'; c.beginPath(); c.ellipse(X(0), Y(0), S * .11, S * .15, 0, 0, 6.3); c.fill(); }
     if (k.kiwi) { c.fillStyle = '#f4ffd0'; c.beginPath(); c.ellipse(X(0), Y(0), S * .1, S * .08, 0, 0, 6.3); c.fill(); c.fillStyle = '#1f1a12'; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.28; c.beginPath(); c.ellipse(X(Math.cos(a) * .34), Y(Math.sin(a) * .3), 3, 5, a, 0, 6.3); c.fill(); } c.strokeStyle = 'rgba(240,255,200,.5)'; c.lineWidth = 2; for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.28; c.beginPath(); c.moveTo(X(Math.cos(a) * .15), Y(Math.sin(a) * .13)); c.lineTo(X(Math.cos(a) * .6), Y(Math.sin(a) * .55)); c.stroke(); } }
     c.restore();
-    const tex = new T.CanvasTexture(cv); tex.anisotropy = 4; return tex;
+    const tex = new T.CanvasTexture(cv); tex.anisotropy = 4; tex.colorSpace = 'srgb'; return tex;
   }
+  // ───── 껍질 질감: 색 무늬(map) + 요철(bumpMap)을 과일마다 직접 그린다. 가로=둘레, 세로=아래→위 ─────
+  function skinMaps(k) {
+    const W = 512, H = 256, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+    const cm = mk(), bm = mk(), c = cm.getContext('2d'), b = bm.getContext('2d');
+    b.fillStyle = '#808080'; b.fillRect(0, 0, W, H);
+    const Y = (v) => (1 - v) * H;                       // v: 0(아래)~1(위)
+    const dots = (ctx, n, col, r0, r1, al, vmin, vmax) => { for (let i = 0; i < n; i++) { ctx.globalAlpha = al * rnd(.5, 1); ctx.fillStyle = typeof col === 'function' ? col() : col; const x = rnd(0, W), y = Y(rnd(vmin == null ? 0 : vmin, vmax == null ? 1 : vmax)); ctx.beginPath(); ctx.ellipse(x, y, rnd(r0, r1), rnd(r0, r1) * 1.2, 0, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.ellipse(x - W, y, 1, 1, 0, 0, 6.3); } ctx.globalAlpha = 1; };
+    const grad = (stops) => { const g = c.createLinearGradient(0, H, 0, 0); stops.forEach(([o, col]) => g.addColorStop(o, col)); c.fillStyle = g; c.fillRect(0, 0, W, H); };
+    const id = k.id;
+    if (id === 'apple') {
+      grad([[0, '#a8161d'], [.45, '#d8232a'], [.8, '#cf3a2a'], [1, '#9c2a14']]);
+      for (let i = 0; i < 90; i++) { const x = rnd(0, W), w = rnd(2, 9); c.globalAlpha = rnd(.08, .22); c.fillStyle = Math.random() < .5 ? '#f2c24a' : '#7a0c12'; c.fillRect(x, rnd(0, H * .4), w, rnd(H * .5, H)); }
+      c.globalAlpha = 1; dots(c, 70, '#f7e6a0', .8, 1.8, .5, .15, .85); dots(b, 70, '#b0b0b0', .8, 1.6, .6, .15, .85); dots(b, 400, '#707070', 1, 3, .25, 0, 1);
+    } else if (id === 'orange') {
+      grad([[0, '#ee7d00'], [.5, '#ff9a1f'], [1, '#f08400']]); dots(c, 900, '#c8620a', .8, 1.8, .3); dots(c, 600, '#ffc060', .8, 2, .25);
+      dots(b, 2200, '#555', 1.2, 2.4, .55); dots(b, 1200, '#a0a0a0', 1, 2.5, .25);
+    } else if (id === 'watermelon') {
+      grad([[0, '#58b04a'], [1, '#6cc25a']]);
+      for (let i = 0; i < 12; i++) { const x0 = (i / 12) * W; c.fillStyle = '#1d6e38'; c.beginPath(); c.moveTo(x0, 0); for (let y = 0; y <= H; y += 8) c.lineTo(x0 + 16 + Math.sin(y * .09 + i * 2) * 9 + (y / H) * 6, y); for (let y = H; y >= 0; y -= 8) c.lineTo(x0 - 16 + Math.sin(y * .11 + i) * 9, y); c.closePath(); c.globalAlpha = .85; c.fill(); }
+      c.globalAlpha = 1; dots(c, 900, '#2f8f4a', 1, 3, .18); dots(c, 600, '#9be08a', 1, 2.5, .2); dots(b, 900, '#6a6a6a', 1, 3, .3);
+    } else if (id === 'lemon') {
+      grad([[0, '#d6d233'], [.12, '#ffe135'], [.88, '#ffe135'], [1, '#c8c93a']]); dots(c, 700, '#d9b81c', .8, 1.6, .35); dots(c, 500, '#fff3a0', .8, 2, .3); dots(b, 1800, '#585858', 1, 2, .5);
+    } else if (id === 'pear') {
+      grad([[0, '#a4c42e'], [.6, '#b9d63a'], [1, '#9db52a']]); c.globalAlpha = .35; const bl = c.createRadialGradient(W * .3, H * .5, 10, W * .3, H * .5, 160); bl.addColorStop(0, '#e08a3c'); bl.addColorStop(1, 'rgba(224,138,60,0)'); c.fillStyle = bl; c.fillRect(0, 0, W, H); c.globalAlpha = 1;
+      dots(c, 900, '#7d6428', .6, 1.8, .45); dots(c, 400, '#e8f08a', 1, 3, .2); dots(b, 900, '#666', .8, 1.8, .45);
+    } else if (id === 'strawberry') {
+      grad([[0, '#d41d3d'], [.5, '#ee2f4f'], [.9, '#e8556a'], [1, '#c8402a']]);
+      for (let r = 0; r < 12; r++) for (let q = 0; q < 16; q++) { const x = (q + (r % 2) * .5) * (W / 16), y = Y((r + .6) / 12); c.fillStyle = '#f7d56a'; c.beginPath(); c.ellipse(x, y, 3, 4.5, 0, 0, 6.3); c.fill(); b.fillStyle = '#404040'; b.beginPath(); b.ellipse(x, y, 5, 7, 0, 0, 6.3); b.fill(); c.fillStyle = 'rgba(120,10,30,.35)'; c.beginPath(); c.ellipse(x, y + 1, 5.5, 7.5, 0, 0, 6.3); c.fill(); }
+    } else if (id === 'plum') {
+      grad([[0, '#4a1d84'], [.5, '#6a2fb0'], [1, '#52208f']]); c.globalAlpha = .3; for (let i = 0; i < 40; i++) { const g2 = c.createRadialGradient(0, 0, 1, 0, 0, 1); c.save(); c.translate(rnd(0, W), rnd(0, H)); const rr = rnd(25, 70), gg = c.createRadialGradient(0, 0, 0, 0, 0, rr); gg.addColorStop(0, '#d8d0f0'); gg.addColorStop(1, 'rgba(216,208,240,0)'); c.fillStyle = gg; c.fillRect(-rr, -rr, rr * 2, rr * 2); c.restore(); } c.globalAlpha = 1;
+      c.fillStyle = 'rgba(30,5,60,.5)'; c.fillRect(0, 0, 4, H); c.fillRect(W - 4, 0, 4, H); b.fillStyle = '#505050'; b.fillRect(0, 0, 4, H); b.fillRect(W - 4, 0, 4, H);
+    } else if (id === 'kiwi') {
+      grad([[0, '#7a5a30'], [.5, '#8f6e3e'], [1, '#6e5028']]);
+      for (let i = 0; i < 3500; i++) { const x = rnd(0, W), y = rnd(0, H), l = rnd(5, 12), a = rnd(-.6, .6) + 1.57; const col = Math.random() < .6 ? '#bd9a64' : '#4e381c'; c.globalAlpha = rnd(.25, .6); c.strokeStyle = col; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); b.globalAlpha = .5; b.strokeStyle = Math.random() < .5 ? '#c0c0c0' : '#505050'; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); b.stroke(); }
+      c.globalAlpha = 1; b.globalAlpha = 1;
+    } else if (id === 'banana') {  // 가로=바나나 길이, 세로=둘레
+      c.fillStyle = '#ffd93a'; c.fillRect(0, 0, W, H); const g3 = c.createLinearGradient(0, 0, W, 0); g3.addColorStop(0, 'rgba(120,160,40,.55)'); g3.addColorStop(.12, 'rgba(120,160,40,0)'); g3.addColorStop(.88, 'rgba(120,160,40,0)'); g3.addColorStop(1, 'rgba(90,60,20,.6)'); c.fillStyle = g3; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 5; i++) { const y = (i / 5) * H; c.fillStyle = 'rgba(160,120,10,.45)'; c.fillRect(0, y, W, 3); b.fillStyle = '#404040'; b.fillRect(0, y - 1, W, 6); }
+      for (let i = 0; i < 160; i++) { c.globalAlpha = rnd(.2, .6); c.fillStyle = '#7a4a14'; c.beginPath(); c.ellipse(rnd(0, W), rnd(0, H), rnd(1, 3.5), rnd(1, 2.5), 0, 0, 6.3); c.fill(); } c.globalAlpha = 1;
+    }
+    // 공통: 아주 작은 얼룩으로 색이 한결같지 않게
+    dots(c, 260, () => (Math.random() < .5 ? '#ffffff' : '#000000'), 4, 14, .035);
+    const mt = (cvs, srgb) => { const t = new T.CanvasTexture(cvs); t.wrapS = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = 'srgb'; return t; };
+    return { map: mt(cm, true), bump: mt(bm, false) };
+  }
+  // 반사: 부드러운 조명 상자가 비치는 환경 그림(과일의 반짝임이 실제처럼 보이게)
+  function envTexture(renderer) {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#9fb6e8'); g.addColorStop(.5, '#dfe6f5'); g.addColorStop(1, '#5a4a6a'); c.fillStyle = g; c.fillRect(0, 0, 512, 256);
+    c.fillStyle = '#ffffff'; [[60, 40, 120, 60], [300, 30, 140, 50], [440, 90, 50, 80]].forEach(([x, y, w, h]) => c.fillRect(x, y, w, h));
+    c.fillStyle = 'rgba(255,230,200,.9)'; c.fillRect(190, 120, 70, 40);
+    const tex = new T.CanvasTexture(cv); tex.colorSpace = 'srgb'; tex.mapping = T.EquirectangularReflectionMapping;
+    const pm = new T.PMREMGenerator(renderer), rt = pm.fromEquirectangular(tex); tex.dispose(); pm.dispose(); return rt.texture;
+  }
+
   function stripeTexture() {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const c = cv.getContext('2d');
     c.fillStyle = '#3aa95a'; c.fillRect(0, 0, 128, 8); c.fillStyle = '#1f7a3c';
@@ -85,7 +127,7 @@
   }
 
   // 3D 자원(모양·재질)은 한 번만 만들어 모든 과일이 나눠 쓴다
-  function buildAssets() {
+  function buildAssets(renderer) {
     const A = { kinds: {}, shared: {} };
     const bump = bumpTexture(), stripes = stripeTexture();
     const mat = (color, o) => new T.MeshPhysicalMaterial(Object.assign({ color, roughness: .5, metalness: 0 }, o || {}));
@@ -94,7 +136,7 @@
       if (k.banana) {
         const pts = [[-1.15, .1], [-.6, -.5], [.15, -.62], [.85, -.2], [1.1, .35]].map(([x, y]) => new T.Vector3(x, y, 0));
         K.curve = new T.CatmullRomCurve3(pts);
-        K.skin = mat(k.rind, { roughness: .45, clearcoat: .3 });
+        const sm = skinMaps(k); K.skin = mat('#ffffff', { map: sm.map, bumpMap: sm.bump, bumpScale: 1.5, roughness: .42, clearcoat: .35, clearcoatRoughness: .25, envMapIntensity: .55 });
         K.capTex = null; K.flesh = mat(k.flesh, { roughness: .8 });
         K.tip = mat('#5a3a1c', { roughness: .8 });
         A.kinds[k.id] = K; return;
@@ -111,10 +153,9 @@
       for (let i = 0; i < pos.count; i++) uv.push((pos.getX(i) / (k.scaleX || 1) + 1) / 2, (pos.getY(i) + 1) / 2);
       sg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       K.capGeo = sg; K.capTex = capTexture(k);
-      const o = { roughness: 1 - (k.gloss || .3) * .8, clearcoat: k.gloss || 0, clearcoatRoughness: .2 };
-      if (k.stripes) { o.map = stripes; o.color = '#ffffff'; K.skin = mat('#ffffff', o); K.skin.map.repeat.set(10, 1); }
-      else { K.skin = mat(k.rind, o); if (k.id === 'orange' || k.id === 'kiwi' || k.id === 'lemon') { K.skin.bumpMap = bump; K.skin.bumpScale = 1.2; K.skin.bumpMap.repeat.set(2, 2); } }
-      K.capMat = new T.MeshStandardMaterial({ map: K.capTex, roughness: .35, metalness: 0, side: T.DoubleSide });
+      const sm = skinMaps(k);
+      K.skin = mat('#ffffff', { map: sm.map, bumpMap: sm.bump, bumpScale: k.id === 'kiwi' ? 3 : k.id === 'orange' || k.id === 'lemon' ? 2.2 : 1.4, roughness: 1 - (k.gloss || .3) * .85, clearcoat: k.gloss || 0, clearcoatRoughness: .22, envMapIntensity: .55 });
+      K.capMat = new T.MeshPhysicalMaterial({ map: K.capTex, roughness: .4, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, emissive: k.flesh, emissiveIntensity: .1, envMapIntensity: 1, side: T.DoubleSide });   // 촉촉한 과육
       A.kinds[k.id] = K;
     });
     // 폭탄
@@ -123,37 +164,38 @@
     A.bombCapMat = new T.MeshStandardMaterial({ color: '#8d939e', roughness: .35, metalness: .8 });
     A.fuse = new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0, 1.1, 0), new T.Vector3(.18, 1.35, 0), new T.Vector3(.06, 1.58, 0), new T.Vector3(.3, 1.75, 0)]), 12, .05, 6);
     A.fuseMat = new T.MeshStandardMaterial({ color: '#b98a4e', roughness: .9 });
-    A.skull = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#f2f2f2'; c.beginPath(); c.arc(64, 56, 30, 0, 6.3); c.fill(); c.fillRect(46, 70, 36, 26); c.fillStyle = '#23262e'; c.beginPath(); c.arc(52, 58, 8, 0, 6.3); c.arc(76, 58, 8, 0, 6.3); c.fill(); c.fillRect(60, 70, 8, 8); const t = new T.CanvasTexture(cv); return new T.MeshBasicMaterial({ map: t, transparent: true }); })();
+    A.skull = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#f2f2f2'; c.beginPath(); c.arc(64, 56, 30, 0, 6.3); c.fill(); c.fillRect(46, 70, 36, 26); c.fillStyle = '#23262e'; c.beginPath(); c.arc(52, 58, 8, 0, 6.3); c.arc(76, 58, 8, 0, 6.3); c.fill(); c.fillRect(60, 70, 8, 8); const t = new T.CanvasTexture(cv); t.colorSpace = 'srgb'; return new T.MeshBasicMaterial({ map: t, transparent: true }); })();
     A.skullGeo = new T.PlaneGeometry(1.05, 1.05);
     // 반짝임·즙 얼룩·불꽃 같은 둥근 그림(스프라이트용)
-    const glow = (col, hard) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); const g = c.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, col); g.addColorStop(hard ? .75 : .35, col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); return new T.CanvasTexture(cv); };
+    const glow = (col, hard) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); const g = c.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, col); g.addColorStop(hard ? .75 : .35, col); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); const t = new T.CanvasTexture(cv); t.colorSpace = 'srgb'; return t; };
     A.glowTex = glow('rgba(255,236,140,1)', false); A.flashTex = glow('rgba(255,255,255,1)', false); A.dropTex = glow('rgba(255,255,255,1)', true);
-    A.splatTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 26, 0, 6.3); c.fill(); for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), d = rnd(24, 48); c.beginPath(); c.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, rnd(3, 11), 0, 6.3); c.fill(); } return new T.CanvasTexture(cv); })();
+    A.splatTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 26, 0, 6.3); c.fill(); for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28), d = rnd(24, 48); c.beginPath(); c.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, rnd(3, 11), 0, 6.3); c.fill(); } const t = new T.CanvasTexture(cv); t.colorSpace = 'srgb'; return t; })();
     // 배경
     A.bgTex = (() => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512; const c = cv.getContext('2d'); const g = c.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#2b3a78'); g.addColorStop(.6, '#4e68b4'); g.addColorStop(1, '#8aa2e0'); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
       for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(255,255,255,${rnd(.15, .6)})`; c.beginPath(); c.arc(rnd(0, 512), rnd(0, 300), rnd(.8, 2.2), 0, 6.3); c.fill(); }
       c.fillStyle = 'rgba(255,255,255,.12)'; [[90, 380, 70], [160, 395, 90], [380, 370, 80], [450, 400, 60]].forEach(([x, y, r]) => { c.beginPath(); c.arc(x, y, r, 0, 6.3); c.fill(); });
-      const v = c.createRadialGradient(256, 256, 120, 256, 256, 380); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,15,40,.45)'); c.fillStyle = v; c.fillRect(0, 0, 512, 512); return new T.CanvasTexture(cv); })();
+      const v = c.createRadialGradient(256, 256, 120, 256, 256, 380); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(10,15,40,.45)'); c.fillStyle = v; c.fillRect(0, 0, 512, 512); const t = new T.CanvasTexture(cv); t.colorSpace = 'srgb'; return t; })();
     return A;
   }
 
-  function startGame({ hard }) {
-    const M = MODE[hard ? 'hard' : 'easy'];
+  function startGame({ lv }) {
+    const M = MODE[lv];
     const box = $('#box'), cv = $('#cv'), sc = $('#sc'), tm = $('#tm');
     let renderer;
     try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch (e) { renderer = null; }
     if (!renderer) { $('#ovT').textContent = '😢 3D를 쓸 수 없어요'; $('#ovP').textContent = '다른 브라우저나 기기에서 열어 주세요'; $('#go').hidden = true; return { begin() {}, stop() {} }; }
     $('#go').hidden = false;
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 50, 6000);
-    scene.add(new T.HemisphereLight('#dfe9ff', '#5a4a6a', 1.0));
-    const sun = new T.DirectionalLight('#fff4e0', 2.3); sun.position.set(-300, 600, 800); scene.add(sun);
+    scene.environment = (function () { try { return envTexture(renderer); } catch (e) { return null; } })();
+    scene.add(new T.HemisphereLight('#dfe9ff', '#5a4a6a', .55));
+    const sun = new T.DirectionalLight('#fff4e0', 1.9); sun.position.set(-300, 600, 800); scene.add(sun);
     const rim = new T.DirectionalLight('#9fd0ff', 1.1); rim.position.set(500, -200, -300); scene.add(rim);
-    const A = buildAssets();
+    const A = buildAssets(renderer);
     const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: A.bgTex })); bg.position.z = -400; scene.add(bg);
 
     let W = 300, H = 300, running = false, score = 0, left = TIME, raf = 0, last = 0, nextWave = 0, clock = 0, shake = 0, tick = 0;
     let fruits = [], halves = [], bits = [], sprites = [], trail = [];
-    let drawing = false, swipeHits = 0, swipeTimer = 0, camZ = 1000;
+    let drawing = false, swipeHits = 0, swipeTimer = 0, camZ = 1000, lastSwish = 0;
     const timers = new Set();
     const later = (fn, ms) => { const x = setTimeout(() => { timers.delete(x); fn(); }, ms); timers.add(x); };
     const wx = (x) => x - W / 2, wy = (y) => H / 2 - y;
@@ -214,8 +256,8 @@
       fruits.push({ x, y: H + r, vx: (tx - x) / Tt, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, K, bomb, w: [rnd(-3, 3), rnd(-3, 3), rnd(-2, 2)] });
     }
     function spawnWave() {
-      const n = M.wave[0] + ((Math.random() * (M.wave[1] - M.wave[0] + 1)) | 0); let bombUsed = false;
-      for (let i = 0; i < n; i++) { const b = !bombUsed && Math.random() < M.bomb; if (b) bombUsed = true; later(() => { if (running) launch(b); }, i * 140); }
+      const n = M.wave[0] + ((Math.random() * (M.wave[1] - M.wave[0] + 1)) | 0); let bombs = 0;
+      for (let i = 0; i < n; i++) { const b = bombs < M.maxBomb && Math.random() < M.bomb * (n >= 4 ? 1.3 : 1); if (b) bombs++; later(() => { if (running) launch(b); }, i * 130); }
     }
 
     // ───── 효과 ─────
@@ -241,14 +283,14 @@
         drops(f, '#ffb02e', 18, 520); drops(f, '#555a66', 10, 420);
         pop('💥 -3', f.x, f.y, 'bad');
       } else {
-        score++; swipeHits++; sfx.pop();
+        score++; swipeHits++; sfx.pop(f.K.k.id);
         const a = trail.length > 1 ? Math.atan2(trail[trail.length - 1].y - trail[trail.length - 2].y, trail[trail.length - 1].x - trail[trail.length - 2].x) : 0;
         const nx = -Math.sin(a), ny = Math.cos(a); // 칼날과 수직 방향(위: 화면 아래쪽 y)
         [-1, 1].forEach((s) => {
           const g = halfParts(f.K, s), outer = new T.Group(); outer.add(g); outer.scale.copy(f.mesh.scale); outer.position.copy(f.mesh.position);
           outer.rotation.z = -a - Math.PI / 2; // 안쪽 Y축이 칼날 방향과 나란하도록
-          g.rotation.y = s * 0.85; scene.add(outer);
-          halves.push({ outer, g, x: f.x, y: f.y, vx: f.vx + s * nx * 140, vy: f.vy * .35 + s * ny * 140, g_: f.g, r: f.r, wy: s * rnd(2, 4), wz: rnd(-2.5, 2.5) * s, wx: rnd(-1, 1), life: 1.6, mats: null });
+          g.rotation.y = -s * (Math.PI / 2 - 0.22); scene.add(outer);
+          halves.push({ outer, g, x: f.x, y: f.y, vx: f.vx - s * nx * 150, vy: f.vy * .35 - s * ny * 150, g_: f.g, r: f.r, base: -s * (Math.PI / 2 - 0.22), ph: rnd(0, 6), sw: rnd(.18, .3), wz: s * rnd(.8, 2.2), life: 1.8 });
         });
         drops(f, f.K.k.juice, 16, 460);
         addSprite(A.splatTex, f.K.k.juice, f.x + rnd(-8, 8), f.y + rnd(-8, 8), f.r * 3.2, 2.4, { z: -250, op: .55, ro: 0, rot: 1 });
@@ -266,6 +308,7 @@
     function addPoint(e) {
       const r = cv.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top, t: clock }, a = trail[trail.length - 1] || p;
       trail.push(p); if (trail.length > 16) trail.shift();
+      if (running && drawing && Math.hypot(p.x - a.x, p.y - a.y) > 14 && clock - lastSwish > .16) { lastSwish = clock; sfx.swish(); }
       if (!running) return;
       for (const f of fruits) if (!f.dead && hit(f, a, p)) slice(f);
     }
@@ -302,7 +345,7 @@
       });
       halves.forEach((h) => {
         h.vy += h.g_ * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt;
-        h.outer.position.set(wx(h.x), wy(h.y), 0); h.g.rotation.y += h.wy * dt; h.outer.rotation.z += h.wz * dt; h.g.rotation.x += h.wx * dt;
+        h.outer.position.set(wx(h.x), wy(h.y), 0); h.g.rotation.y = h.base + Math.sin(clock * 3 + h.ph) * h.sw; h.outer.rotation.z += h.wz * dt;
       });
       bits.forEach((b) => { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.m.position.set(wx(b.x), wy(b.y), 20); b.m.material.opacity = Math.max(0, Math.min(1, b.life * 2)); b.m.scale.setScalar(b.sz * (.6 + b.life * .5)); });
       sprites.forEach((p) => { p.life -= dt; const k = Math.max(0, p.life / p.max); p.s.material.opacity = p.op * (p.rot ? Math.min(1, k * 1.6) : k); if (p.grow) p.s.scale.setScalar(p.size * (1 + p.grow * (1 - k))); });
@@ -317,23 +360,23 @@
       renderer.render(scene, camera); raf = requestAnimationFrame(step);
     }
     function begin() {
-      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); score = 0; left = TIME; nextWave = 300;
+      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); if (musicOn) A_.start(lv); score = 0; left = TIME; nextWave = 300;
       sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME;
       tick = setInterval(() => { left--; tm.textContent = '⏰ ' + left; if (left <= 0) end(); }, 1000);
     }
     function end() {
-      running = false; clearInterval(tick); drawing = false;
+      running = false; clearInterval(tick); drawing = false; A_.stop();
       const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1;
-      starCount += st + (hard ? 1 : 0); store.set('stars', starCount); $('#stars').textContent = '⭐ ' + starCount; sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
+      starCount += st + M.bonus; store.set('stars', starCount); $('#stars').textContent = '⭐ ' + starCount; sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
       $('#ovT').textContent = '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
-      $('#ovP').textContent = score + '점!' + (hard ? ' 🔥 어려움 보너스 ⭐ +1' : ''); $('#go').textContent = '다음 판'; $('#over').dataset.done = '1'; $('#over').hidden = false;
+      $('#ovP').textContent = score + '점!' + (M.bonus ? ` ${lv === 1 ? '⚡ 보통' : '🔥 어려움'} 보너스 ⭐ +${M.bonus}` : ''); $('#go').textContent = '다음 판'; $('#over').dataset.done = '1'; $('#over').hidden = false;
     }
     resize(); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null; if (ro) ro.observe(box); else addEventListener('resize', resize);
     raf = requestAnimationFrame(step);
     return {
       begin,
       stop() {
-        running = false; clearInterval(tick); clearTimeout(swipeTimer); timers.forEach(clearTimeout); cancelAnimationFrame(raf);
+        running = false; clearInterval(tick); A_.stop(); clearTimeout(swipeTimer); timers.forEach(clearTimeout); cancelAnimationFrame(raf);
         if (ro) ro.disconnect(); else removeEventListener('resize', resize);
         cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('pointerup', onUp); cv.removeEventListener('pointercancel', onUp); cv.removeEventListener('lostpointercapture', onUp);
         box.querySelectorAll('.pop').forEach((e) => e.remove());
@@ -345,19 +388,21 @@
 
   const over = $('#over');
   function showStars() { $('#stars').textContent = '⭐ ' + starCount; }
-  function setMode(h) { hardMode = h; store.set('hard', h); $('#mEasy').setAttribute('aria-pressed', String(!h)); $('#mHard').setAttribute('aria-pressed', String(h)); }
+  const MB = ['#mEasy', '#mNormal', '#mHard'];
+  function setMode(l) { level = l; store.set('level', l); MB.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === l))); }
+  function setAudioUi() { $('#btnSound').textContent = soundOn ? '🔊' : '🔇'; $('#btnMusic').textContent = musicOn ? '🎵' : '🎶'; $('#btnMusic').setAttribute('aria-pressed', String(musicOn)); $('#btnMusic').classList.toggle('off', !musicOn); }
   let cur = null;
   function fresh() {
     over.dataset.done = ''; if (cur) cur.stop();
     // 같은 캔버스에서 WebGL 컨텍스트를 새로 만들 수 없으므로 캔버스를 통째로 바꾼다
     const old = $('#cv'), nu = old.cloneNode(false); old.replaceWith(nu);
-    cur = startGame({ hard: hardMode }); $('#ovT').textContent = '🍉 과일 썰기'; $('#ovS').textContent = '';
+    cur = startGame({ lv: level }); $('#ovT').textContent = '🍉 과일 썰기'; $('#ovS').textContent = '';
     $('#ovP').textContent = '40초 동안 과일을 쓱쓱 그어서 잘라요\n💣은 피해요!'; $('#go').textContent = '시작!'; over.hidden = false; $('#sc').textContent = '⭐ 0'; $('#tm').textContent = '⏰ ' + TIME;
   }
   $('#go').addEventListener('click', () => { if (!cur || over.dataset.done === '1') fresh(); cur.begin(); });
-  $('#mEasy').addEventListener('click', () => { sfx.tap(); setMode(false); fresh(); });
-  $('#mHard').addEventListener('click', () => { sfx.tap(); setMode(true); fresh(); });
-  $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('#btnSound').textContent = soundOn ? '🔊' : '🔇'; });
-  $('#btnSound').textContent = soundOn ? '🔊' : '🔇';
-  setMode(hardMode); showStars(); fresh();
+  MB.forEach((id, i) => $(id).addEventListener('click', () => { sfx.tap(); setMode(i); fresh(); }));
+  $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); setAudioUi(); });
+  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); if (!musicOn) A_.stop(); else if (cur && $('#over').hidden) A_.start(level); });
+  if (/\/funin\/?(index\.html)?$/.test(location.pathname)) $('#btnBack').hidden = false;   // 허브 안(/funin/)에서 열렸을 때만 '놀이터로' 단추를 보인다
+  setAudioUi(); setMode(level); showStars(); fresh();
 })();
