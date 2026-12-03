@@ -14,7 +14,9 @@
   // 단계: 0 쉬움 / 1 보통 / 2 어려움. 단계가 오를수록 한 번에 나오는 과일 수(범위 안에서 무작위)와 폭탄 수가 늘고 더 빨라진다.
   let soundOn = store.get('sound', true), musicOn = store.get('music', true), starCount = store.get('stars', 0);
   let level = store.get('level', store.get('hard', false) ? 2 : 0);
-  const A_ = window.NinjaAudio; A_.setEnabled(() => soundOn);
+  let trackSel = store.get('track', -1), lastTrack = -1;   // -1 = 판마다 다른 곡을 번갈아 들려준다
+  const A_ = window.NinjaAudio;
+  const pickTrack = () => { if (trackSel >= 0) return trackSel; let t; do { t = (Math.random() * A_.tracks.length) | 0; } while (t === lastTrack && A_.tracks.length > 1); return t; }; A_.setEnabled(() => soundOn);
   const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish() };
   const TIME = 40;
   const MODE = [
@@ -360,7 +362,7 @@
       renderer.render(scene, camera); raf = requestAnimationFrame(step);
     }
     function begin() {
-      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); if (musicOn) A_.start(lv); score = 0; left = TIME; nextWave = 300;
+      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); if (musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(lv, lastTrack); } score = 0; left = TIME; nextWave = 300;
       sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME;
       tick = setInterval(() => { left--; tm.textContent = '⏰ ' + left; if (left <= 0) end(); }, 1000);
     }
@@ -369,7 +371,7 @@
       const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1;
       starCount += st + M.bonus; store.set('stars', starCount); $('#stars').textContent = '⭐ ' + starCount; sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
       $('#ovT').textContent = '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
-      $('#ovP').textContent = score + '점!' + (M.bonus ? ` ${lv === 1 ? '⚡ 보통' : '🔥 어려움'} 보너스 ⭐ +${M.bonus}` : ''); $('#go').textContent = '다음 판'; $('#over').dataset.done = '1'; $('#over').hidden = false;
+      $('#ovP').textContent = score + '점!' + (M.bonus ? ` ${lv === 1 ? '⚡ 보통' : '🔥 어려움'} 보너스 ⭐ +${M.bonus}` : ''); $('#go').textContent = '다음 판'; $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); $('#over').dataset.done = '1'; $('#over').hidden = false;
     }
     resize(); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null; if (ro) ro.observe(box); else addEventListener('resize', resize);
     raf = requestAnimationFrame(step);
@@ -402,7 +404,10 @@
   $('#go').addEventListener('click', () => { if (!cur || over.dataset.done === '1') fresh(); cur.begin(); });
   MB.forEach((id, i) => $(id).addEventListener('click', () => { sfx.tap(); setMode(i); fresh(); }));
   $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); setAudioUi(); });
-  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); if (!musicOn) A_.stop(); else if (cur && $('#over').hidden) A_.start(level); });
+  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); if (!musicOn) A_.stop(); else if (cur && $('#over').hidden) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(level, lastTrack); } });
   if (/\/funin\/?(index\.html)?$/.test(location.pathname)) $('#btnBack').hidden = false;   // 허브 안(/funin/)에서 열렸을 때만 '놀이터로' 단추를 보인다
-  setAudioUi(); setMode(level); showStars(); fresh();
+  function trackUi() { $('#btnTrack').setAttribute('aria-label', '음악 고르기: ' + (trackSel < 0 ? '자동' : A_.tracks[trackSel])); if (!$('#over').hidden || !running_()) $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); }
+  const running_ = () => !!cur && $('#over').hidden;
+  $('#btnTrack').addEventListener('click', () => { sfx.tap(); trackSel = trackSel + 1 >= A_.tracks.length ? -1 : trackSel + 1; store.set('track', trackSel); if (running_() && musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(level, lastTrack); } else trackUi(); });
+  setAudioUi(); trackUi(); setMode(level); showStars(); fresh();
 })();
