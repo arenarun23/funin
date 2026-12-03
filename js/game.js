@@ -13,16 +13,17 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   // 단계: 0 쉬움 / 1 보통 / 2 어려움. 단계가 오를수록 한 번에 나오는 과일 수(범위 안에서 무작위)와 폭탄 수가 늘고 더 빨라진다.
   let soundOn = store.get('sound', true), musicOn = store.get('music', true), starCount = store.get('stars', 0);
-  let level = store.get('level', store.get('hard', false) ? 2 : 0);
+  let level = store.get('lv4', store.get('level', store.get('hard', false) ? 2 : 0) + 1);   // 0 아주 쉬움 / 1 쉬움 / 2 보통 / 3 어려움 (예전 저장값 0~2 는 한 칸씩 올려 읽는다)
   let trackSel = store.get('track', -1), lastTrack = -1;   // -1 = 판마다 다른 곡을 번갈아 들려준다
-  const A_ = window.NinjaAudio;
+  const A_ = window.NinjaAudio, musLv = (l) => Math.max(0, l - 1), tempoOf = (l) => (l === 0 ? .82 : 1);   // 아주 쉬움은 쉬움 음악을 더 느리게
   const pickTrack = () => { if (trackSel >= 0) return trackSel; let t; do { t = (Math.random() * A_.tracks.length) | 0; } while (t === lastTrack && A_.tracks.length > 1); return t; }; A_.setEnabled(() => soundOn);
   const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish() };
   const TIME = 40;
   const MODE = [
-    { g: 0.95, gap: 1300, wave: [1, 2], bomb: 0.05, maxBomb: 1, thr: [18, 9], bonus: 0 },
-    { g: 1.2, gap: 1000, wave: [2, 3], bomb: 0.14, maxBomb: 1, thr: [28, 14], bonus: 1 },
-    { g: 1.5, gap: 780, wave: [2, 5], bomb: 0.26, maxBomb: 2, thr: [42, 22], bonus: 2 },
+    { g: 0.55, gap: 2000, wave: [1, 1], bomb: 0.03, maxBomb: 1, thr: [12, 6], bonus: 0, tol: 1.6, spin: .5 },   // 아주 쉬움: 아주 천천히 떠올라 천천히 떨어지고, 한 번에 하나씩, 판정도 넉넉
+    { g: 0.95, gap: 1300, wave: [1, 2], bomb: 0.05, maxBomb: 1, thr: [18, 9], bonus: 0, tol: 1.15, spin: 1 },
+    { g: 1.2, gap: 1000, wave: [2, 3], bomb: 0.14, maxBomb: 1, thr: [28, 14], bonus: 1, tol: 1.15, spin: 1 },
+    { g: 1.5, gap: 780, wave: [2, 5], bomb: 0.26, maxBomb: 2, thr: [42, 22], bonus: 2, tol: 1.15, spin: 1 },
   ];
 
   // ───── 과일 모양: 반지름(r)-높이(y) 윤곽선. 아래(0,-)에서 위(0,+)까지 돌려서(Lathe) 만든다 ─────
@@ -255,7 +256,7 @@
       const x = W * rnd(.15, .85), Tt = (2 * -vy) / g, tx = W * rnd(.25, .75), K = bomb ? null : A.kinds[pick(ALL).id];
       const mesh = makeWhole(K, bomb); const sc0 = r * (mesh.userData.big ? .8 : 1); mesh.scale.setScalar(bomb ? r * .82 : sc0);
       mesh.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); scene.add(mesh);
-      fruits.push({ x, y: H + r, vx: (tx - x) / Tt, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, K, bomb, w: [rnd(-3, 3), rnd(-3, 3), rnd(-2, 2)] });
+      fruits.push({ x, y: H + r, vx: (tx - x) / Tt, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, K, bomb, w: [rnd(-3, 3) * M.spin, rnd(-3, 3) * M.spin, rnd(-2, 2) * M.spin] });
     }
     function spawnWave() {
       const n = M.wave[0] + ((Math.random() * (M.wave[1] - M.wave[0] + 1)) | 0); let bombs = 0;
@@ -305,7 +306,7 @@
     }
     function hit(f, a, b) {
       const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, t = l2 ? Math.max(0, Math.min(1, ((f.x - a.x) * vx + (f.y - a.y) * vy) / l2)) : 0;
-      const px = a.x + vx * t - f.x, py = a.y + vy * t - f.y; return px * px + py * py <= f.r * f.r * 1.15;
+      const px = a.x + vx * t - f.x, py = a.y + vy * t - f.y; return px * px + py * py <= f.r * f.r * M.tol;
     }
     function addPoint(e) {
       const r = cv.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top, t: clock }, a = trail[trail.length - 1] || p;
@@ -362,7 +363,7 @@
       renderer.render(scene, camera); raf = requestAnimationFrame(step);
     }
     function begin() {
-      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); if (musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(lv, lastTrack); } score = 0; left = TIME; nextWave = 300;
+      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); if (musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(musLv(lv), lastTrack, tempoOf(lv)); } score = 0; left = TIME; nextWave = 300;
       sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME;
       tick = setInterval(() => { left--; tm.textContent = '⏰ ' + left; if (left <= 0) end(); }, 1000);
     }
@@ -371,7 +372,7 @@
       const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1;
       starCount += st + M.bonus; store.set('stars', starCount); $('#stars').textContent = '⭐ ' + starCount; sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
       $('#ovT').textContent = '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
-      $('#ovP').textContent = score + '점!' + (M.bonus ? ` ${lv === 1 ? '⚡ 보통' : '🔥 어려움'} 보너스 ⭐ +${M.bonus}` : ''); $('#go').textContent = '다음 판'; $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); $('#over').dataset.done = '1'; $('#over').hidden = false;
+      $('#ovP').textContent = score + '점!' + (M.bonus ? ` ${lv === 2 ? '⚡ 보통' : '🔥 어려움'} 보너스 ⭐ +${M.bonus}` : ''); $('#go').textContent = '다음 판'; $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); $('#over').dataset.done = '1'; $('#over').hidden = false;
     }
     resize(); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null; if (ro) ro.observe(box); else addEventListener('resize', resize);
     raf = requestAnimationFrame(step);
@@ -390,8 +391,8 @@
 
   const over = $('#over');
   function showStars() { $('#stars').textContent = '⭐ ' + starCount; }
-  const MB = ['#mEasy', '#mNormal', '#mHard'];
-  function setMode(l) { level = l; store.set('level', l); MB.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === l))); }
+  const MB = ['#mVeasy', '#mEasy', '#mNormal', '#mHard'];
+  function setMode(l) { level = l; store.set('lv4', l); MB.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === l))); }
   function setAudioUi() { $('#btnSound').textContent = soundOn ? '🔊' : '🔇'; $('#btnMusic').textContent = musicOn ? '🎵' : '🎶'; $('#btnMusic').setAttribute('aria-pressed', String(musicOn)); $('#btnMusic').classList.toggle('off', !musicOn); }
   let cur = null;
   function fresh() {
@@ -404,10 +405,10 @@
   $('#go').addEventListener('click', () => { if (!cur || over.dataset.done === '1') fresh(); cur.begin(); });
   MB.forEach((id, i) => $(id).addEventListener('click', () => { sfx.tap(); setMode(i); fresh(); }));
   $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); setAudioUi(); });
-  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); if (!musicOn) A_.stop(); else if (cur && $('#over').hidden) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(level, lastTrack); } });
+  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); if (!musicOn) A_.stop(); else if (cur && $('#over').hidden) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(musLv(level), lastTrack, tempoOf(level)); } });
   if (/\/funin\/?(index\.html)?$/.test(location.pathname)) $('#btnBack').hidden = false;   // 허브 안(/funin/)에서 열렸을 때만 '놀이터로' 단추를 보인다
   function trackUi() { $('#btnTrack').setAttribute('aria-label', '음악 고르기: ' + (trackSel < 0 ? '자동' : A_.tracks[trackSel])); if (!$('#over').hidden || !running_()) $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); }
   const running_ = () => !!cur && $('#over').hidden;
-  $('#btnTrack').addEventListener('click', () => { sfx.tap(); trackSel = trackSel + 1 >= A_.tracks.length ? -1 : trackSel + 1; store.set('track', trackSel); if (running_() && musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(level, lastTrack); } else trackUi(); });
+  $('#btnTrack').addEventListener('click', () => { sfx.tap(); trackSel = trackSel + 1 >= A_.tracks.length ? -1 : trackSel + 1; store.set('track', trackSel); if (running_() && musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(musLv(level), lastTrack, tempoOf(level)); } else trackUi(); });
   setAudioUi(); trackUi(); setMode(level); showStars(); fresh();
 })();

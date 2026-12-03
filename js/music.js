@@ -7,7 +7,7 @@
 //   5 신나는 달리기 — 스윙 리듬 + 마림바, 밝은 장음계
 (function () {
   'use strict';
-  let ac = null, master = null, noiseBuf = null, timer = 0, nextT = 0, step = 0, bar = 0, level = 0, playing = false, cur = null;
+  let tempoK = 1, ac = null, master = null, noiseBuf = null, timer = 0, nextT = 0, step = 0, bar = 0, level = 0, playing = false, cur = null;
   let enabled = () => true;
 
   function ctx() {
@@ -109,7 +109,7 @@
   ];
 
   function playStep(t) {
-    const TK = cur, s = step % 16, L = level, sec16 = 60 / TK.bpm[L] / 4;
+    const TK = cur, s = step % 16, L = level, sec16 = 60 / (TK.bpm[L] * tempoK) / 4;
     const tt = TK.swing && s % 2 === 1 ? t + sec16 * TK.swing : t;
     const dv = TK.drums[L][s]; if (dv) (TK.odaiko && (s === 0 || s === 8) ? odaiko : taiko)(t, dv);
     if (TK.shime && TK.shime(s, L)) shime(t, L === 2 ? .8 : 1);
@@ -130,7 +130,7 @@
   }
   function pump() {
     if (!ac || !playing) return;
-    const sec16 = 60 / cur.bpm[level] / 4;
+    const sec16 = 60 / (cur.bpm[level] * tempoK) / 4;
     while (nextT < ac.currentTime + .15) { if (enabled()) playStep(nextT); else { step++; if (step % 16 === 0) bar++; } nextT += sec16; }
   }
 
@@ -145,7 +145,7 @@
     tracks: TRACKS.map((t) => t.name),
     setEnabled(fn) { enabled = fn; },
     // 곡 번호(0~4)로 시작한다. 곡 이름을 돌려준다.
-    start(lv, track) { if (!ctx()) return ''; this.stop(); level = lv; cur = TRACKS[((track % TRACKS.length) + TRACKS.length) % TRACKS.length]; step = 0; bar = 0; playing = true; master.gain.cancelScheduledValues(ac.currentTime); master.gain.value = .72; nextT = ac.currentTime + .1; timer = setInterval(pump, 25); return cur.name; },
+    start(lv, track, tempo) { if (!ctx()) return ''; this.stop(); level = lv; tempoK = tempo || 1; cur = TRACKS[((track % TRACKS.length) + TRACKS.length) % TRACKS.length]; step = 0; bar = 0; playing = true; master.gain.cancelScheduledValues(ac.currentTime); master.gain.value = .72; nextT = ac.currentTime + .1; timer = setInterval(pump, 25); return cur.name; },
     stop() { playing = false; clearInterval(timer); timer = 0; if (ac && master) { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(master.gain.value, ac.currentTime); master.gain.linearRampToValueAtTime(.72, ac.currentTime + .4); } },
     // 효과음(모두 enabled() 일 때만). 소리 파일 없이 잡음·필터로 실제 소리에 가깝게 합성한다.
     swish() { if (!enabled() || !ctx()) return; const t = ac.currentTime; noise(t, .14, 'bandpass', 1800, 5200, .09, 2.5); },

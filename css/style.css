@@ -47,3 +47,4 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .trk{font-size:.95rem;opacity:.75;align-self:center}
 @media (max-width:480px){.hud{gap:.7rem;flex-wrap:wrap}.trk{flex-basis:100%;text-align:center;font-size:.85rem}}
 @media (max-height:460px){.trk{display:none}}
+@media (max-width:480px){#bar h1{flex-basis:100%;min-height:46px;display:flex;align-items:center;justify-content:center}.modes{flex-wrap:nowrap}}
