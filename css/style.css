@@ -1,16 +1,18 @@
 :root{--bg:#fff7e6;--ink:#4a3426;--btn:#ff9f43;--line:#f0dcb8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* 화면 크기에 맞춰 모든 글자·단추(rem)가 함께 커지고 작아진다: 폰 16px → 태블릿 약 23~26px (가로·세로 중 좁은 쪽 기준) */
+html{font-size:clamp(16px,min(3vw,3.2vh),34px)}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Jua","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
 button{font:inherit;color:inherit;cursor:pointer;border:0}
 #app{height:100dvh;display:flex;flex-direction:column;padding:0 .8rem .8rem}
 #bar{display:flex;align-items:center;justify-content:center;gap:.6rem;flex-wrap:wrap;padding:.5rem 0}
 #bar h1{margin:0;font-size:1.4rem;font-weight:400}
 .modes{display:flex;gap:.4rem}
-.mode{min-height:44px;padding:.2rem .9rem;border-radius:2rem;background:#fff;border:2px solid var(--line);font-size:1.05rem;box-shadow:0 3px 0 var(--line)}
+.mode{min-height:2.75rem;padding:.2rem .9rem;border-radius:2rem;background:#fff;border:2px solid var(--line);font-size:1.05rem;box-shadow:0 3px 0 var(--line)}
 .mode[aria-pressed=true]{background:var(--btn);color:#fff;border-color:var(--btn);box-shadow:0 3px 0 #d9822b}
 .mode:active,.btn:active{transform:translateY(2px);box-shadow:none}
 .stars{background:#fff;border-radius:2rem;padding:.3rem .8rem;border:2px solid var(--line)}
-.round{width:44px;height:44px;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:1.2rem}
+.round{width:2.75rem;height:2.75rem;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:1.2rem}
 .hint{text-align:center;font-size:1.1rem;min-height:1.4rem}
 .hud{display:flex;justify-content:center;gap:1.2rem;font-size:1.3rem;margin:.3rem 0}
 #box{flex:1;min-height:0;position:relative;container-type:size}
@@ -20,7 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .over h2{margin:0;font-size:2.2rem;font-weight:400}
 .over .big{font-size:3rem;letter-spacing:.2rem}
 .over .txt{font-size:1.2rem;line-height:1.5;white-space:pre-line}
-.btn{background:var(--btn);color:#fff;border-radius:2rem;padding:.4rem 1.6rem;min-height:48px;font-size:1.3rem;box-shadow:0 4px 0 #d9822b}
+.btn{background:var(--btn);color:#fff;border-radius:2rem;padding:.4rem 1.6rem;min-height:3rem;font-size:1.3rem;box-shadow:0 4px 0 #d9822b}
 @media (max-height:460px){.hint{display:none}#bar{padding:.2rem 0}#bar h1{font-size:1.1rem}.hud{margin:.1rem 0}.over h2{font-size:1.6rem}.over .big{font-size:2rem}.over{gap:.4rem}}
 
 /* AIEDU 허브로 가는 아이콘 — 모든 서비스 공통 모양·위치: 페이지 왼쪽 위(body 첫 요소). 앱마다 이 자리를 비워 둔다 */
@@ -31,8 +33,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 #bar{padding-left:52px;padding-right:52px}
 
 /* 점수·콤보 글씨(캔버스 위에 떠올랐다 사라짐) */
-.pop{position:absolute;transform:translate(-50%,-50%);pointer-events:none;font-size:clamp(20px,5vmin,40px);color:#fff;-webkit-text-stroke:5px #2e3f73;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.25);animation:popup .9s ease-out forwards;z-index:5;white-space:nowrap}
-.pop.combo{color:#ffe066;font-size:clamp(26px,7vmin,56px)}
+.pop{position:absolute;transform:translate(-50%,-50%);pointer-events:none;font-size:clamp(20px,5vmin,64px);color:#fff;-webkit-text-stroke:5px #2e3f73;paint-order:stroke fill;text-shadow:0 3px 0 rgba(0,0,0,.25);animation:popup .9s ease-out forwards;z-index:5;white-space:nowrap}
+.pop.combo{color:#ffe066;font-size:clamp(26px,7vmin,88px)}
 .pop.bad{color:#ffb3b3}
 @keyframes popup{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
 @media (prefers-reduced-motion:reduce){.pop{animation-duration:.5s}}
@@ -48,3 +50,5 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 @media (max-width:480px){.hud{gap:.7rem;flex-wrap:wrap}.trk{flex-basis:100%;text-align:center;font-size:.85rem}}
 @media (max-height:460px){.trk{display:none}}
 @media (max-width:480px){#bar h1{flex-basis:100%;min-height:46px;display:flex;align-items:center;justify-content:center}.modes{flex-wrap:nowrap}}
+
+.tools{display:flex;align-items:center;justify-content:center;gap:.5rem}

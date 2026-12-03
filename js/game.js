@@ -209,7 +209,7 @@
       camera.aspect = W / H; camZ = H / 2 / Math.tan((camera.fov * Math.PI) / 360); camera.position.set(0, 0, camZ); camera.updateProjectionMatrix();
       const s = (camZ + 400) / camZ; bg.scale.set(W * s * 1.06, H * s * 1.06, 1);
     }
-    const R = () => Math.max(26, Math.min(60, Math.min(W, H) * 0.105));
+    const R = () => Math.max(26, Math.min(96, Math.min(W, H) * 0.105));   // 과일 반지름: 화면이 클수록 커진다(태블릿)
 
     // ───── 과일 만들기 ─────
     function makeWhole(K, bomb) {

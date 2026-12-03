@@ -32,11 +32,13 @@ document.addEventListener('touchstart',function(){},{passive:true});
       <button class="mode" id="mNormal" aria-pressed="false">⚡ 보통</button>
       <button class="mode" id="mHard" aria-pressed="false">🔥 어려움</button>
     </div>
-    <span id="stars" class="stars" aria-label="모은 별">⭐ 0</span>
-    <button id="btnMusic" class="round" aria-label="음악 켜기/끄기" aria-pressed="true">🎵</button>
-    <button id="btnTrack" class="round" aria-label="음악 고르기">🎼</button>
-    <button id="btnSound" class="round" aria-label="소리 켜기/끄기">🔊</button>
-    <a id="btnBack" class="round" href="../game/" aria-label="놀이터 게임 모음으로" hidden>🎮</a>
+    <div class="tools">
+      <span id="stars" class="stars" aria-label="모은 별">⭐ 0</span>
+      <button id="btnMusic" class="round" aria-label="음악 켜기/끄기" aria-pressed="true">🎵</button>
+      <button id="btnTrack" class="round" aria-label="음악 고르기">🎼</button>
+      <button id="btnSound" class="round" aria-label="소리 켜기/끄기">🔊</button>
+      <a id="btnBack" class="round" href="../game/" aria-label="놀이터 게임 모음으로" hidden>🎮</a>
+    </div>
   </header>
   <div class="hint">과일을 쓱쓱 그어서 잘라요! 💣은 피해요</div>
   <div class="hud"><span id="sc">⭐ 0</span><span id="tm">⏰ 40</span><span id="trk" class="trk"></span></div>
