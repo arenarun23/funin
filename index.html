@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2e3f73">
+<title>과일 썰기</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <h1>🍉 과일 썰기</h1>
+    <div class="modes">
+      <button class="mode" id="mEasy" aria-pressed="true">🙂 쉬워요</button>
+      <button class="mode" id="mHard" aria-pressed="false">🔥 어려워요</button>
+    </div>
+    <span id="stars" class="stars" aria-label="모은 별">⭐ 0</span>
+    <button id="btnSound" class="round" aria-label="소리 켜기/끄기">🔊</button>
+  </header>
+  <div class="hint">과일을 쓱쓱 그어서 잘라요! 💣은 피해요</div>
+  <div class="hud"><span id="sc">⭐ 0</span><span id="tm">⏰ 40</span></div>
+  <main id="box"><canvas id="cv" aria-label="과일 썰기 판"></canvas>
+    <div class="over" id="over"><h2 id="ovT">🍉 과일 썰기</h2><div id="ovS" class="big"></div><div id="ovP" class="txt">40초 동안 과일을 쓱쓱 그어서 잘라요<br>💣은 피해요!</div><button class="btn" id="go">시작!</button></div>
+  </main>
+</div>
+<script src="js/game.js"></script>
+</body>
+</html>

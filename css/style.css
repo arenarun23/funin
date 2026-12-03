@@ -1,0 +1,24 @@
+:root{--bg:#fff7e6;--ink:#4a3426;--btn:#ff9f43;--line:#f0dcb8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Jua","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+#app{height:100dvh;display:flex;flex-direction:column;padding:0 .8rem .8rem}
+#bar{display:flex;align-items:center;justify-content:center;gap:.6rem;flex-wrap:wrap;padding:.5rem 0}
+#bar h1{margin:0;font-size:1.4rem;font-weight:400}
+.modes{display:flex;gap:.4rem}
+.mode{min-height:44px;padding:.2rem .9rem;border-radius:2rem;background:#fff;border:2px solid var(--line);font-size:1.05rem;box-shadow:0 3px 0 var(--line)}
+.mode[aria-pressed=true]{background:var(--btn);color:#fff;border-color:var(--btn);box-shadow:0 3px 0 #d9822b}
+.mode:active,.btn:active{transform:translateY(2px);box-shadow:none}
+.stars{background:#fff;border-radius:2rem;padding:.3rem .8rem;border:2px solid var(--line)}
+.round{width:44px;height:44px;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:1.2rem}
+.hint{text-align:center;font-size:1.1rem;min-height:1.4rem}
+.hud{display:flex;justify-content:center;gap:1.2rem;font-size:1.3rem;margin:.3rem 0}
+#box{flex:1;min-height:0;position:relative;container-type:size}
+#cv{display:block;width:100%;height:100%;border-radius:1rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 4px 0 rgba(0,0,0,.12)}
+.over{position:absolute;inset:0;border-radius:1rem;background:rgba(255,247,230,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;text-align:center;padding:1rem;overflow-y:auto}
+.over[hidden]{display:none}
+.over h2{margin:0;font-size:2.2rem;font-weight:400}
+.over .big{font-size:3rem;letter-spacing:.2rem}
+.over .txt{font-size:1.2rem;line-height:1.5}
+.btn{background:var(--btn);color:#fff;border-radius:2rem;padding:.4rem 1.6rem;min-height:48px;font-size:1.3rem;box-shadow:0 4px 0 #d9822b}
+@media (max-height:460px){.hint{display:none}#bar{padding:.2rem 0}#bar h1{font-size:1.1rem}.hud{margin:.1rem 0}.over h2{font-size:1.6rem}.over .big{font-size:2rem}.over{gap:.4rem}}
