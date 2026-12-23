@@ -14,7 +14,10 @@
     if (!ac) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
       ac = new C(); const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
-      master = ac.createGain(); master.gain.value = .72; master.connect(comp); comp.connect(ac.destination);
+      master = ac.createGain(); master.gain.value = .62; master.connect(comp);
+      // 마지막 안전판: 0.7 까지는 그대로, 그 위는 부드럽게 눌러 0.95 를 넘지 않게 한다(폭발음과 음악이 겹쳐도 찢어지지 않게)
+      const lim = ac.createWaveShaper(), cu = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, m = Math.abs(x); cu[i] = Math.sign(x) * (m < .7 ? m : .7 + .25 * Math.tanh((m - .7) / .25)); } lim.curve = cu;
+      comp.connect(lim); lim.connect(ac.destination);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 1, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
     if (ac.state !== 'running') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); }   // 아이폰은 전화·다른 앱 뒤에 'interrupted' 가 된다

@@ -80,6 +80,18 @@ const TESTS = {
     const p = await open({ w: 300, h: 300, speed: 6, patch: (s) => blind(s).replace('function launch(bomb, special) {', 'function launch(bomb, special) { if (special) (window.S = window.S || []).push(special);') });
     await p.click('#mNormal'); await p.click('#go'); await finish(p); const s = await p.evaluate(() => S.join()); check('한 판에 황금 2·얼음 1', s === 'gold,ice,gold', s); await done('특별 과일', p);
   },
+  async '결과 화면·폭탄 판정·소리 크기'() {
+    const p = await open({ w: 1024, h: 768, speed: 2, patch: quick }); await p.click('#go');
+    await p.evaluate(() => { window.E = []; new MutationObserver(() => E.push([performance.now(), document.querySelector('#over').hidden])).observe(document.querySelector('#over'), { attributes: true, attributeFilter: ['hidden'] }); });
+    const g = { x: 512, y: 540 }; const over = () => p.evaluate(() => { const i = E.findIndex((e) => !e[1]); return i >= 0 && (!!E[i + 1] || performance.now() - E[i][0] > 3000); });   // 다음 판이 시작됐거나 결과가 3초 보였거나
+    for (let i = 0; i < 400 && !(await over()); i++) { await p.mouse.click(g.x - 120 + (i * 37) % 240, g.y - 60 + (i * 23) % 120); await p.waitForTimeout(90); }
+    const ms = await p.evaluate(() => { const i = E.findIndex((e) => !e[1]); return i < 0 ? -1 : Math.round((E[i + 1] ? E[i + 1][0] : performance.now()) - E[i][0]); }); check('계속 두드려도 결과가 1초 넘게 보임', ms >= 1100, ms + 'ms'); await done('결과 화면', p);
+    const q = await open({ w: 640, h: 480, patch: (s) => s.replace('    function resize() {', '    window.X = { launch: (b) => { launch(b); return fruits[fruits.length - 1]; }, slice: (f) => slice(f, 0), hit };\n    function resize() {') });
+    await q.evaluate(() => { const o = AudioNode.prototype.connect; AudioNode.prototype.connect = function (d, ...r) { if (d instanceof AudioDestinationNode) { const a = d.context.createAnalyser(); a.fftSize = 16384; window.__a = a; o.call(this, a); } return o.call(this, d, ...r); }; });
+    for (const m of ['#mVeasy', '#mXhard']) { await q.click(m); const v = await q.evaluate(() => [true, false].map((b) => { const f = X.launch(b); let d = 0; while (X.hit(f, { x: f.x + d, y: f.y - 999 }, { x: f.x + d, y: f.y + 999 })) d += .25; return +(d / (f.mesh.scale.x / f.near)).toFixed(2); })); check(m + ' 폭탄 판정 ≤ 보이는 크기 ≤ 과일 판정', v[0] <= 1 && v[1] >= 1, v.join(' / ')); }
+    await q.click('#go'); await until(q, 38);
+    const pk = await q.evaluate(async () => { let m = 0; for (let i = 0; i < 8; i++) { X.slice(X.launch(true)); X.slice(X.launch(false)); for (let k = 0; k < 4; k++) { await new Promise((r) => setTimeout(r, 120)); const f = new Float32Array(16384); __a.getFloatTimeDomainData(f); m = Math.max(m, ...f.map(Math.abs)); } } return +m.toFixed(2); }); check('폭발음과 음악이 겹쳐도 깨지지 않음', pk > .1 && pk < 1, '최대 ' + pk); await done('판정과 소리', q);
+  },
   async '화면 크기'() {
     await Promise.all([[1280, 800], [1280, 560], [1024, 768], [768, 1024], [800, 1280], [390, 780], [360, 640], [800, 360], [1920, 1000]].map(async ([w, h]) => {
       const p = await open({ w, h, save: { stars: 1280, best: [10, 20, 30, 40, 150], blade: 4, lv4: 4 } }), out = [];

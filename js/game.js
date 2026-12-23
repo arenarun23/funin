@@ -341,7 +341,7 @@
     }
     function hit(f, a, b) {
       const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, t = l2 ? Math.max(0, Math.min(1, ((f.x - a.x) * vx + (f.y - a.y) * vy) / l2)) : 0;
-      const px = a.x + vx * t - f.x, py = a.y + vy * t - f.y; return px * px + py * py <= f.r * f.r * M.tol;
+      const px = a.x + vx * t - f.x, py = a.y + vy * t - f.y; return px * px + py * py <= f.r * f.r * (f.bomb ? .75 : M.tol);   // 과일은 넉넉하게, 폭탄은 보이는 크기보다 조금 작게(스치기만 해서는 안 터진다)
     }
     // ───── 칼질: 손가락(포인터)마다 따로 센다 ─────
     //  한 번 긋기 = 한 방향으로 지나가는 동안. 되돌아오거나 멈추면 끊고 새로 센다(마구 문질러서는 콤보가 쌓이지 않는다)
@@ -373,6 +373,10 @@
       e.preventDefault(); const k = strokes.find((q) => q.id === null); if (!k || byId(e)) return;
       Object.assign(k, { id: e.pointerId, pts: [], hits: 0, dir: null, at: null, a: 0, moved: clock }); try { cv.setPointerCapture(e.pointerId); } catch (x) {} addPoint(k, e);
     };
+    // 아이패드 사파리: 화면 옆 끝에서 시작한 손가락을 '뒤로 가기'로 가져가지 않게 한다
+    document.addEventListener('touchstart', (e) => {
+      const x = e.changedTouches[0].clientX; if (live() && e.cancelable && (x < 32 || x > innerWidth - 32) && !(e.target.closest && e.target.closest('button,a'))) e.preventDefault();
+    }, { passive: false });
     const onMove = (e) => { const k = byId(e); if (!k) return; e.preventDefault(); const list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (list.length ? list : [e]).forEach((q) => addPoint(k, q)); };
     const onUp = (e) => { const k = byId(e); if (k) { k.id = null; endSwipe(k); } };
     document.addEventListener('pointerdown', onDown); document.addEventListener('pointermove', onMove); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => document.addEventListener(t, onUp));
@@ -496,6 +500,7 @@
       $('#ovT').textContent = fresh ? `🗡️ ${BLADES[blade].name}이 열렸어요!` : isNew ? '🏆 신기록이에요! 🎉' : st ? '참 잘했어요! 🎉' : '다시 해 볼까요? 💪'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
       $('#ovP').textContent = `${score}점!` + (best[lv] ? `  🏆 최고 ${best[lv]}점` : '') + `\n🍉 자른 과일 ${cut}` + (bestCombo ? `  ✨ 최고 콤보 ${bestCombo}` : '') + (bombHit ? `  💣 ${bombHit}` : '') + (M.bonus ? `\n${M.name} ` + (bonus ? `보너스 ⭐ +${bonus}` : `${M.thr[1]}점부터 보너스 ⭐ +${M.bonus}`) : '');
       $('#go').textContent = '다음 판'; show('done'); trackUi();
+      document.body.classList.add('locked'); setTimeout(() => document.body.classList.remove('locked'), 1200);   // 두드리던 손이 '다음 판'을 바로 누르지 않게 잠깐 잠근다
     }
     resize(); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(box); else addEventListener('resize', resize);
     // 기기 메모리가 모자라 그래픽이 끊기면 멈추고, 돌아오면 반사 조명을 다시 만든다(안 그러면 과일이 어두워진다)
