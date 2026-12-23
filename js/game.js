@@ -20,9 +20,9 @@
   const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish(), gold: () => A_.gold(), ice: () => A_.ice() };
   const TIME = 40, GOLD = 5, SLOW = 4;   // 한 판(초), 황금 과일 점수, 얼음 과일이 느리게 하는 시간(초)
   // g 속도 / gap 등장 간격(ms) / wave 한 번에 나오는 개수 / bomb·maxBomb 폭탄 확률·한 번에 최대 / thr 별 3개·2개 점수 / bonus 보너스 별 / tol 판정 여유 / edge 모서리에서 나올 확률
-  //  폭탄 비율(전체 중): 5% → 5% → 13% → 17% → 22%,  별 3개: 나온 과일의 약 55 → 55 → 50 → 45 → 40%(콤보 점수 포함해서 채운다)
+  //  폭탄 비율(전체 중): 5% → 5% → 13% → 17% → 22%,  별 3개: 나온 과일 수의 약 54 → 51 → 45 → 40%(쉬움부터, 콤보·황금 점수 포함해서 채운다). 아주 쉬움은 과일 약 18개 + 황금 보너스 8점 = 최대 26점쯤에서 16점
   const MODE = [
-    { name: '🐣 아주 쉬움', g: 0.55, gap: 2000, wave: [1, 1], bomb: 0.03, maxBomb: 1, thr: [10, 5], bonus: 0, tol: 1.6, spin: .5 },
+    { name: '🐣 아주 쉬움', g: 0.55, gap: 2000, wave: [1, 1], bomb: 0.03, maxBomb: 1, thr: [16, 8], bonus: 0, tol: 1.6, spin: .5 },
     { name: '🙂 쉬움', g: 0.95, gap: 1300, wave: [1, 2], bomb: 0.05, maxBomb: 1, thr: [22, 11], bonus: 0, tol: 1.15, spin: 1 },
     { name: '⚡ 보통', g: 1.2, gap: 1000, wave: [2, 3], bomb: 0.14, maxBomb: 1, thr: [42, 22], bonus: 1, tol: 1.15, spin: 1 },
     { name: '🔥 어려움', g: 1.5, gap: 780, wave: [2, 5], bomb: 0.15, maxBomb: 2, thr: [62, 32], bonus: 2, tol: 1.15, spin: 1 },
