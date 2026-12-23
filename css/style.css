@@ -11,7 +11,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 .mode{min-height:2.75rem;padding:.2rem .9rem;border-radius:2rem;background:#fff;border:2px solid var(--line);font-size:1.05rem;box-shadow:0 3px 0 var(--line)}
 .mode[aria-pressed=true]{background:var(--btn);color:#fff;border-color:var(--btn);box-shadow:0 3px 0 #d9822b}
 .mode:active,.btn:active{transform:translateY(2px);box-shadow:none}
-.stars{background:#fff;border-radius:2rem;padding:.3rem .8rem;border:2px solid var(--line)}
+.stars{background:linear-gradient(90deg,#ffd08a 50%,#fff 50%) 100% 0/200% 100%;min-height:2.75rem;border-radius:2rem;padding:.3rem .8rem;border:2px solid var(--line);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.stars.holding{background-position:0 0;transition:background-position 2s linear}
 .round{width:2.75rem;height:2.75rem;border-radius:50%;background:#fff;border:2px solid var(--line);font-size:1.2rem}
 .hud{display:none;align-items:center;justify-content:center;gap:1.2rem;font-size:1.5rem}
 #box{flex:1;min-height:0;position:relative;container-type:size}
@@ -78,3 +79,12 @@ body.paused .hud{display:none}
 #box::after{content:"";position:absolute;inset:0;border-radius:1rem;pointer-events:none;opacity:0;transition:opacity .35s;box-shadow:inset 0 0 0 .35rem #8fe3ff,inset 0 0 5rem 1rem rgba(120,215,255,.75)}
 #box.slow::after{opacity:1}
 .pop.ice{color:#c9f4ff;font-size:clamp(26px,7vmin,88px)}
+
+/* 놀이 중에는 판 바깥에서 시작한 손가락도 칼질로 쓴다(화면이 밀리거나 글자가 선택되지 않게) */
+body.playing{touch-action:none;user-select:none;-webkit-user-select:none}
+body.paused{touch-action:auto}
+
+/* 좁은 폰: 단추 줄이 찌그러지지 않게. 이 줄은 복귀 아이콘보다 아래라 옆 여백(52px)까지 쓴다 */
+.round,.stars{flex:none;white-space:nowrap;padding-inline:0}
+.stars{padding-inline:.8rem}
+@media (max-width:480px){.tools{gap:.35rem;margin-inline:-44px}.stars{padding-inline:.6rem}}

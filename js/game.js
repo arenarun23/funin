@@ -363,16 +363,19 @@
       k.at = p; k.moved = clock; k.pts.push(p); if (k.pts.length > 24) k.pts.shift();
       if (state !== 'play') return;
       if (d > 14 && clock - lastSwish > .16) { lastSwish = clock; sfx.swish(); }
-      for (const f of fruits) if (!f.dead && hit(f, a, p)) { slice(f, k.a); if (!f.bomb) k.hits++; }
+      for (const f of fruits) if (!f.dead && inView(f) && hit(f, a, p)) { slice(f, k.a); if (!f.bomb) k.hits++; }
     }
+    const inView = (f) => f.x > -f.r * .6 && f.x < W + f.r * .6 && f.y > -f.r * .6 && f.y < H + f.r * .6;   // 판 밖에 있어 안 보이는 과일은 자르지 않는다
     const byId = (e) => strokes.find((k) => k.id === e.pointerId);
+    //  아이들은 화면 끝에서부터 크게 긋는다 → 판 바깥(여백·위쪽 줄)에서 시작해도 받아서 판으로 넘긴다. 단추·링크는 그대로 눌린다
     const onDown = (e) => {
+      if (e.target !== cv && (!live() || (e.target.closest && e.target.closest('button,a,.over')))) return;
       e.preventDefault(); const k = strokes.find((q) => q.id === null); if (!k || byId(e)) return;
       Object.assign(k, { id: e.pointerId, pts: [], hits: 0, dir: null, at: null, a: 0, moved: clock }); try { cv.setPointerCapture(e.pointerId); } catch (x) {} addPoint(k, e);
     };
     const onMove = (e) => { const k = byId(e); if (!k) return; e.preventDefault(); const list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (list.length ? list : [e]).forEach((q) => addPoint(k, q)); };
     const onUp = (e) => { const k = byId(e); if (k) { k.id = null; endSwipe(k); } };
-    cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => cv.addEventListener(t, onUp));
+    document.addEventListener('pointerdown', onDown); document.addEventListener('pointermove', onMove); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => document.addEventListener(t, onUp));
 
     // 칼자국: 두 겹 띠(밝은 파랑 + 흰 심지)를 매 프레임 다시 만든다
     function ribbon(color, op, add) {
@@ -485,12 +488,13 @@
     }
     function end() {
       strokes.forEach((k) => { k.id = null; endSwipe(k); }); A_.stop(); queue = []; slow = 0; box.classList.remove('slow');
-      const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1, old = best[lv] || 0, isNew = old > 0 && score > old;
+      const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : score > 0 ? 1 : 0, bonus = st >= 2 ? M.bonus : 0,   // 0점은 별 없음, 보너스는 별 2개부터
+        old = best[lv] || 0, isNew = old > 0 && score > old;
       if (score > old) { best[lv] = score; store.set('best', best); }
-      const had = opened(); starCount += st + M.bonus; const fresh = opened() > had; if (fresh) { blade = opened() - 1; store.set('blade', blade); }   // 새 칼이 열리면 바로 쥐여 준다
+      const had = opened(); starCount += st + bonus; const fresh = opened() > had; if (fresh) { blade = opened() - 1; store.set('blade', blade); }   // 새 칼이 열리면 바로 쥐여 준다
       store.set('stars', starCount); showStars(); sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
-      $('#ovT').textContent = fresh ? `🗡️ ${BLADES[blade].name}이 열렸어요!` : isNew ? '🏆 신기록이에요! 🎉' : '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
-      $('#ovP').textContent = `${score}점!` + (best[lv] ? `  🏆 최고 ${best[lv]}점` : '') + `\n🍉 자른 과일 ${cut}` + (bestCombo ? `  ✨ 최고 콤보 ${bestCombo}` : '') + (bombHit ? `  💣 ${bombHit}` : '') + (M.bonus ? `\n${M.name} 보너스 ⭐ +${M.bonus}` : '');
+      $('#ovT').textContent = fresh ? `🗡️ ${BLADES[blade].name}이 열렸어요!` : isNew ? '🏆 신기록이에요! 🎉' : st ? '참 잘했어요! 🎉' : '다시 해 볼까요? 💪'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
+      $('#ovP').textContent = `${score}점!` + (best[lv] ? `  🏆 최고 ${best[lv]}점` : '') + `\n🍉 자른 과일 ${cut}` + (bestCombo ? `  ✨ 최고 콤보 ${bestCombo}` : '') + (bombHit ? `  💣 ${bombHit}` : '') + (M.bonus ? `\n${M.name} ` + (bonus ? `보너스 ⭐ +${bonus}` : `${M.thr[1]}점부터 보너스 ⭐ +${M.bonus}`) : '');
       $('#go').textContent = '다음 판'; show('done'); trackUi();
     }
     resize(); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(box); else addEventListener('resize', resize);
@@ -502,8 +506,8 @@
 
   // 칼: 모은 별(at)만큼 되면 열린다. out = 바깥 빛, core = 가운데 심지, out 이 null 이면 무지개
   const BLADES = [
-    { name: '파랑 칼', at: 0, out: '#6fc3ff', core: '#ffffff' }, { name: '불꽃 칼', at: 30, out: '#ff5a14', core: '#ffe08a' }, { name: '숲바람 칼', at: 80, out: '#2fe070', core: '#eaffd0' },
-    { name: '벚꽃 칼', at: 150, out: '#ff4fa8', core: '#ffe3f1' }, { name: '무지개 칼', at: 300, out: null, core: '#ffffff' },
+    { name: '파랑 칼', at: 0, out: '#6fc3ff', core: '#ffffff' }, { name: '불꽃 칼', at: 20, out: '#ff5a14', core: '#ffe08a' }, { name: '숲바람 칼', at: 50, out: '#2fe070', core: '#eaffd0' },
+    { name: '벚꽃 칼', at: 100, out: '#ff4fa8', core: '#ffe3f1' }, { name: '무지개 칼', at: 180, out: null, core: '#ffffff' },
   ];
   const opened = () => BLADES.filter((b) => starCount >= b.at).length;
   let blade = Math.min(store.get('blade', 0), opened() - 1);
@@ -527,6 +531,14 @@
     sfx.swish(); blade = (blade + 1) % opened(); store.set('blade', blade); bladeUi(); const next = BLADES[opened()];
     $('#ovP').textContent = `🗡️ ${BLADES[blade].name}\n` + (next ? `별 ${next.at}개를 모으면 ${next.name}이 열려요 (지금 ${starCount}개)` : '모든 칼을 다 모았어요!');
   });
+  // 기록 지우기(선생님용): 별 단추를 2초 동안 꾹 누르면 묻는다. 여러 아이가 한 기기를 쓸 때
+  const starBtn = $('#stars'); let hold = 0;
+  const letGo = () => { clearTimeout(hold); starBtn.classList.remove('holding'); };
+  starBtn.addEventListener('pointerdown', () => { letGo(); starBtn.classList.add('holding'); hold = setTimeout(() => { letGo(); $('#ask').hidden = false; }, 2000); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => starBtn.addEventListener(t, letGo));
+  starBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  $('#askNo').addEventListener('click', () => { sfx.tap(); $('#ask').hidden = true; });
+  $('#askYes').addEventListener('click', () => { sfx.tap(); $('#ask').hidden = true; starCount = 0; blade = 0; best.length = 0; store.set('stars', 0); store.set('blade', 0); store.set('best', best); showStars(); game.reset(level); });
   $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); setAudioUi(); sfx.tap(); });
   $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); sfx.tap(); if (musicOn) game.retrack(); });
   $('#btnTrack').addEventListener('click', () => { sfx.tap(); trackSel = trackSel + 1 >= A_.tracks.length ? -1 : trackSel + 1; store.set('track', trackSel); game.retrack(); trackUi(); });

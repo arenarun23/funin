@@ -34,7 +34,7 @@ document.addEventListener('touchstart',function(){},{passive:true});
       <button class="mode" id="mXhard" aria-pressed="false">💀 매우 어려움</button>
     </div>
     <div class="tools">
-      <span id="stars" class="stars" aria-label="모은 별">⭐ 0</span>
+      <button id="stars" class="stars" title="꾹 누르면 기록 지우기">⭐ 0</button>
       <button id="btnMusic" class="round" aria-label="음악 켜기/끄기" aria-pressed="true">🎵</button>
       <button id="btnTrack" class="round" aria-label="음악 고르기">🎼</button>
       <button id="btnSound" class="round" aria-label="소리 켜기/끄기">🔊</button>
@@ -45,6 +45,8 @@ document.addEventListener('touchstart',function(){},{passive:true});
   <main id="box"><canvas id="cv" aria-label="과일 썰기 판"></canvas>
     <div class="over" id="over"><h2 id="ovT">🍉 과일 썰기</h2><div id="ovS" class="big"></div><div id="ovP" class="txt">40초 동안 과일을 쓱쓱 그어서 잘라요
 💣은 피해요!</div><div class="btns"><button class="btn" id="go">시작!</button><button class="btn sub" id="quit" hidden>처음으로</button><button class="btn sub" id="btnBlade" >🗡️ 파랑 칼</button></div><div id="trk" class="trk"></div></div>
+    <div class="over" id="ask" role="dialog" aria-labelledby="askT" hidden><h2 id="askT">기록을 지울까요?</h2><div class="txt">모은 별, 최고 점수, 칼이
+모두 처음으로 돌아가요</div><div class="btns"><button class="btn sub" id="askNo">그대로 두기</button><button class="btn" id="askYes">지우기</button></div></div>
   </main>
 </div>
 <script src="js/vendor/three.min.js"></script>
