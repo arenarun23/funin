@@ -17,7 +17,7 @@
       master = ac.createGain(); master.gain.value = .72; master.connect(comp); comp.connect(ac.destination);
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 1, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state !== 'running') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); }   // 아이폰은 전화·다른 앱 뒤에 'interrupted' 가 된다
     return ac;
   }
   // 음악은 판마다 새로 만드는 bus 로, 효과음은 master 로 나간다(음악을 멈출 때 길게 끄는 음까지 함께 사라지게)
@@ -185,6 +185,7 @@
     ok() { if (!enabled() || !ctx()) return; const t = ac.currentTime; shing(t, .6); koto(880, t + .05, .16); koto(587.33, t + .16, .14); },
     gold() { if (!enabled() || !ctx()) return; const t = ac.currentTime; [1174.66, 1567.98, 2349.32].forEach((f, i) => { osc('sine', f, f, t + .04 + i * .07, .5, .12); osc('sine', f * 2.76, f * 2.76, t + .04 + i * .07, .2, .03); }); },
     ice() { if (!enabled() || !ctx()) return; const t = ac.currentTime; for (let i = 0; i < 9; i++) { const f = 2200 + Math.random() * 3200; osc('sine', f, f * .97, t + i * .035, .22, .05); } noise(t, .7, 'bandpass', 6000, 900, .12, 1.5); osc('sine', 660, 220, t + .05, .7, .1); },
+    tick(left) { if (!enabled() || !ctx()) return; const t = ac.currentTime, f = left % 2 ? 1250 : 940; osc('triangle', f, f * .8, t, .06, .22, .001); noise(t, .02, 'highpass', 3500, 3000, .14, 1); },   // 마지막 5초 똑딱
     win() { if (!enabled() || !ctx()) return; const t = ac.currentTime; taiko(t, 1); taiko(t + .22, .7); shing(t + .3, .9); [293.66, 392, 440, 587.33].forEach((f, i) => koto(f, t + .4 + i * .14, .18)); },
   };
 })();
