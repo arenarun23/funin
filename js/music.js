@@ -165,7 +165,7 @@
     slice(kind) {
       if (!enabled() || !ctx()) return; const t = ac.currentTime, r = () => 1 + (Math.random() - .5) * .25;
       const P = { crisp: { body: 2600, wet: .6, crack: 7, low: 260 }, juicy: { body: 1700, wet: 1, crack: 4, low: 200 }, melon: { body: 1100, wet: 1.2, crack: 3, low: 130 }, soft: { body: 900, wet: .8, crack: 1, low: 170 } }[
-        { apple: 'crisp', pear: 'crisp', kiwi: 'crisp', orange: 'juicy', lemon: 'juicy', strawberry: 'juicy', plum: 'juicy', watermelon: 'melon', banana: 'soft' }[kind] || 'juicy'];
+        { gold: 'crisp', ice: 'crisp', apple: 'crisp', pear: 'crisp', kiwi: 'crisp', orange: 'juicy', lemon: 'juicy', strawberry: 'juicy', plum: 'juicy', watermelon: 'melon', banana: 'soft' }[kind] || 'juicy'];
       noise(t, .05, 'bandpass', 3500 * r(), 9000, .16, 3);
       noise(t + .012, .12 * P.wet + .06, 'lowpass', P.body * r(), 260, .34 * P.wet + .12, .8);
       osc('sine', P.low * r(), P.low * .45, t + .008, .06, .22);
@@ -183,6 +183,8 @@
     },
     tap() { if (!enabled() || !ctx()) return; const t = ac.currentTime; noise(t, .025, 'bandpass', 1600, 800, .14, 3); osc('sine', 320, 200, t, .05, .1); },
     ok() { if (!enabled() || !ctx()) return; const t = ac.currentTime; shing(t, .6); koto(880, t + .05, .16); koto(587.33, t + .16, .14); },
+    gold() { if (!enabled() || !ctx()) return; const t = ac.currentTime; [1174.66, 1567.98, 2349.32].forEach((f, i) => { osc('sine', f, f, t + .04 + i * .07, .5, .12); osc('sine', f * 2.76, f * 2.76, t + .04 + i * .07, .2, .03); }); },
+    ice() { if (!enabled() || !ctx()) return; const t = ac.currentTime; for (let i = 0; i < 9; i++) { const f = 2200 + Math.random() * 3200; osc('sine', f, f * .97, t + i * .035, .22, .05); } noise(t, .7, 'bandpass', 6000, 900, .12, 1.5); osc('sine', 660, 220, t + .05, .7, .1); },
     win() { if (!enabled() || !ctx()) return; const t = ac.currentTime; taiko(t, 1); taiko(t + .22, .7); shing(t + .3, .9); [293.66, 392, 440, 587.33].forEach((f, i) => koto(f, t + .4 + i * .14, .18)); },
   };
 })();

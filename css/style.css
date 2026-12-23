@@ -73,3 +73,8 @@ body.paused .hud{display:none}
 .over .txt{font-size:max(15px,min(1.2rem,4.8cqh));line-height:1.4}
 .trk{font-size:max(14px,min(.95rem,4cqh))}
 @container (max-height:300px){.over{gap:.35rem;padding:.4rem}.over h2{font-size:1.4rem}.over .big{font-size:1.6rem}.over .txt{font-size:15px;line-height:1.3}.trk{display:none}}
+
+/* 얼음 과일: 느려지는 동안 판 둘레가 푸르게 빛난다 */
+#box::after{content:"";position:absolute;inset:0;border-radius:1rem;pointer-events:none;opacity:0;transition:opacity .35s;box-shadow:inset 0 0 0 .35rem #8fe3ff,inset 0 0 5rem 1rem rgba(120,215,255,.75)}
+#box.slow::after{opacity:1}
+.pop.ice{color:#c9f4ff;font-size:clamp(26px,7vmin,88px)}

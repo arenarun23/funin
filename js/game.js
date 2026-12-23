@@ -17,8 +17,8 @@
   let trackSel = store.get('track', -1), lastTrack = -1;   // -1 = 판마다 다른 곡을 번갈아 들려준다
   const A_ = window.NinjaAudio, musLv = (l) => Math.min(2, Math.max(0, l - 1)), tempoOf = (l) => (l === 0 ? .82 : l === 4 ? 1.1 : 1);   // 아주 쉬움은 쉬움 음악을 더 느리게
   const pickTrack = () => { if (trackSel >= 0) return trackSel; let t; do { t = (Math.random() * A_.tracks.length) | 0; } while (t === lastTrack && A_.tracks.length > 1); return t; }; A_.setEnabled(() => soundOn);
-  const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish() };
-  const TIME = 40;
+  const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish(), gold: () => A_.gold(), ice: () => A_.ice() };
+  const TIME = 40, GOLD = 5, SLOW = 4;   // 한 판(초), 황금 과일 점수, 얼음 과일이 느리게 하는 시간(초)
   // g 속도 / gap 등장 간격(ms) / wave 한 번에 나오는 개수 / bomb·maxBomb 폭탄 확률·한 번에 최대 / thr 별 3개·2개 점수 / bonus 보너스 별 / tol 판정 여유 / edge 모서리에서 나올 확률
   //  폭탄 비율(전체 중): 5% → 5% → 13% → 17% → 22%,  별 3개: 나온 과일의 약 55 → 55 → 50 → 45 → 40%(콤보 점수 포함해서 채운다)
   const MODE = [
@@ -151,6 +151,13 @@
       K.capMat = new T.MeshPhysicalMaterial({ map: K.capTex, roughness: .4, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, emissive: k.flesh, emissiveIntensity: .1, envMapIntensity: 1, side: T.DoubleSide });   // 촉촉한 과육
       A.kinds[k.id] = K;
     });
+    // 특별 과일: 사과·자두 모양을 빌려 재질만 바꾼다. 은은한 빛무리를 둘러 멀리서도 눈에 띄게 한다
+    const special = (id, from, look, skin, cap) => {
+      const B = A.kinds[from], k = Object.assign({}, B.k, { id, special: id }, look);
+      A.kinds[id] = { k, whole: B.whole, half: B.half, capGeo: B.capGeo, skin: mat('#ffffff', skin), capMat: new T.MeshPhysicalMaterial(Object.assign({ map: B.capTex, roughness: .3, metalness: 0, clearcoat: 1, side: T.DoubleSide }, cap)) };
+    };
+    special('gold', 'apple', { juice: '#ffd84a', halo: '#ffc21a' }, { color: '#ffc62b', metalness: .75, roughness: .2, clearcoat: 1, emissive: '#b06a00', emissiveIntensity: .45, envMapIntensity: 1.6 }, { color: '#ffe27a', emissive: '#ffb300', emissiveIntensity: .45 });
+    special('ice', 'plum', { juice: '#bdf0ff', halo: '#62d4ff' }, { color: '#9fe4ff', roughness: .08, clearcoat: 1, emissive: '#1c86c8', emissiveIntensity: .45, envMapIntensity: 1.8, transparent: true, opacity: .88 }, { color: '#bfeaff', emissive: '#3aa9e0', emissiveIntensity: .45 });
     // 폭탄
     A.bombBody = new T.SphereGeometry(1, 28, 20); A.bombNeck = new T.CylinderGeometry(.28, .36, .3, 16);
     A.bombMat = new T.MeshStandardMaterial({ color: '#23262e', roughness: .28, metalness: .55 });
@@ -188,7 +195,7 @@
 
     // state: idle(시작 전) → count(3·2·1) → play → done(결과). pause 는 멈춤(paused 에서 이어하면 다시 3·2·1)
     let W = 300, H = 300, state = 'idle', score = 0, left = TIME, last = 0, nextWave = 0, clock = 0, shake = 0, count = 0, needMusic = false;
-    let cut = 0, bestCombo = 0, bombHit = 0;
+    let cut = 0, bestCombo = 0, bombHit = 0, slow = 0, gifts = [];   // slow = 얼음 효과가 남은 초, gifts = 이번 판에 나올 특별 과일
     let fruits = [], halves = [], bits = [], sprites = [], queue = [];
     let camZ = 1000, lastSwish = 0;
     const wx = (x) => x - W / 2, wy = (y) => H / 2 - y;
@@ -225,6 +232,7 @@
         g.userData.big = 1.25; return g;
       }
       g.add(new T.Mesh(K.whole, K.skin));
+      if (k.halo) { const h = new T.Sprite(new T.SpriteMaterial({ map: A.glowTex, color: k.halo, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: .9 })); h.name = 'halo'; h.scale.setScalar(4); g.add(h); }
       if (k.stem === true) { const s = new T.Mesh(new T.CylinderGeometry(.04, .06, .4, 8), new T.MeshStandardMaterial({ color: '#6b4423', roughness: .8 })); s.position.set(.02, k.id === 'pear' ? 1.12 : .98, 0); s.rotation.z = -.2; g.add(s); }
       if (k.stem === 'nub') { const s = new T.Mesh(new T.SphereGeometry(.09, 8, 6), new T.MeshStandardMaterial({ color: '#4d7a2a', roughness: .8 })); s.position.set(0, k.id === 'plum' ? .9 : .96, 0); g.add(s); }
       if (k.leaf) {
@@ -247,8 +255,8 @@
       const cap = new T.Mesh(K.capGeo, K.capMat); cap.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2; cap.position.x = 0; g.add(cap);
       return g;
     }
-    function launch(bomb) {
-      const r = R() * rnd(.92, 1.15), g = M.g * H * rnd(.9, 1.1), K = bomb ? null : A.kinds[pick(ALL).id];
+    function launch(bomb, special) {
+      const r = R() * rnd(.92, 1.15), g = M.g * H * rnd(.9, 1.1), K = bomb ? null : A.kinds[special || pick(ALL).id];
       // 출발 자리: 보통은 아래에서 솟구친다. 매우 어려움은 왼쪽·오른쪽·위 모서리에서도 날아오거나 떨어진다.
       const from = M.edge && Math.random() < M.edge ? pick(['left', 'right', 'top']) : 'bottom';
       let x, y, vx, vy;
@@ -264,11 +272,11 @@
       }
       const mesh = makeWhole(K, bomb); const sc0 = r * (mesh.userData.big ? .8 : 1); mesh.scale.setScalar(bomb ? r * .82 : sc0);
       mesh.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); scene.add(mesh);
-      fruits.push({ x, y, vx, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, spark: bomb ? mesh.getObjectByName('spark') : null, K, bomb, w: [rnd(-3, 3) * M.spin, rnd(-3, 3) * M.spin, rnd(-2, 2) * M.spin] });
+      fruits.push({ x, y, vx, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, spark: bomb ? mesh.getObjectByName('spark') : null, halo: special ? mesh.getObjectByName('halo') : null, K, bomb, w: [rnd(-3, 3) * M.spin, rnd(-3, 3) * M.spin, rnd(-2, 2) * M.spin] });
     }
     function spawnWave() {
-      const n = M.wave[0] + ((Math.random() * (M.wave[1] - M.wave[0] + 1)) | 0); let bombs = 0;
-      for (let i = 0; i < n; i++) { const b = bombs < M.maxBomb && Math.random() < M.bomb * (n >= 4 ? 1.3 : 1); if (b) bombs++; queue.push({ at: clock + i * .13, b }); }
+      const n = M.wave[0] + ((Math.random() * (M.wave[1] - M.wave[0] + 1)) | 0); let bombs = 0, sp = gifts.length && left <= gifts[0].at ? gifts[0].id : null;   // 때가 되면 이번 과일 하나를 특별 과일로 바꾼다
+      for (let i = 0; i < n; i++) { const b = bombs < M.maxBomb && Math.random() < M.bomb * (n >= 4 ? 1.3 : 1); if (b) bombs++; queue.push({ at: clock + i * .13, b, sp: b ? null : sp }); if (!b && sp) { gifts.shift(); sp = null; } }
     }
 
     // ───── 효과 ─────
@@ -294,7 +302,7 @@
         drops(f, '#ffb02e', 18, 520); drops(f, '#555a66', 10, 420);
         pop('💥 -3', f.x, f.y, 'bad');
       } else {
-        score++; cut++; sfx.pop(f.K.k.id);
+        const sp = f.K.k.special; score += sp === 'gold' ? GOLD : 1; cut++; sfx.pop(f.K.k.id);
         const nx = -Math.sin(a), ny = Math.cos(a); // 칼날과 수직 방향(위: 화면 아래쪽 y)
         [-1, 1].forEach((s) => {
           const g = halfParts(f.K, s), outer = new T.Group(); outer.add(g); outer.scale.copy(f.mesh.scale); outer.position.copy(f.mesh.position);
@@ -305,7 +313,9 @@
         drops(f, f.K.k.juice, 16, 460);
         addSprite(A.splatTex, f.K.k.juice, f.x + rnd(-8, 8), f.y + rnd(-8, 8), f.r * 3.2, 2.4, { z: -250, op: .55, ro: 0, rot: 1 });
         addSprite(A.flashTex, '#ffffff', f.x, f.y, f.r * 2.6, .18, { add: true, ro: 5 });
-        pop('+1', f.x, f.y - f.r * .6);
+        if (sp === 'gold') { sfx.gold(); drops(f, '#fff2a8', 14, 620); addSprite(A.glowTex, '#ffc21a', f.x, f.y, f.r * 5, .6, { add: true, grow: 1.5, ro: 4 }); pop('🌟 +' + GOLD, f.x, f.y - f.r * .6, 'combo'); }
+        else if (sp === 'ice') { sfx.ice(); slow = SLOW; box.classList.add('slow'); addSprite(A.glowTex, '#4fb8f0', f.x, f.y, f.r * 4, .5, { add: true, grow: 1.5, ro: 4 }); pop('❄️ 천천히!', W / 2, H * .3, 'ice'); }
+        else pop('+1', f.x, f.y - f.r * .6);
       }
       sc.textContent = '⭐ ' + score;
     }
@@ -376,16 +386,19 @@
       if (count <= 0) { state = 'play'; pop('시작!', W / 2, H * .45, 'count'); playMusic(); } else if (now !== before) { pop(String(now), W / 2, H * .45, 'count'); sfx.tap(); }
     }
     function step(dt) {
-      clock += dt;
+      const real = dt; clock += dt;
       if (state === 'play') {
         const l0 = Math.ceil(left); left -= dt; if (Math.ceil(left) !== l0) { const l = Math.max(0, Math.ceil(left)); tm.textContent = '⏰ ' + l; tm.classList.toggle('last', l <= 5); }
         if (left <= 0) { end(); return; }
         nextWave -= dt * 1000; if (nextWave <= 0) { spawnWave(); nextWave = M.gap * rnd(.8, 1.3); }
-        queue = queue.filter((q) => { if (q.at > clock) return true; launch(q.b); return false; });
+        queue = queue.filter((q) => { if (q.at > clock) return true; launch(q.b, q.sp); return false; });
       }
+      // 얼음 효과: 40초 시계와 등장 간격은 그대로 두고 과일·폭탄만 느려진다(번쩍임은 제 속도로 사라진다)
+      if (slow > 0) { slow -= dt; if (slow <= 0) box.classList.remove('slow'); else dt *= .4; }
       fruits.forEach((f) => {
         f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         f.mesh.position.set(wx(f.x), wy(f.y), 0); f.mesh.rotation.x += f.w[0] * dt; f.mesh.rotation.y += f.w[1] * dt; f.mesh.rotation.z += f.w[2] * dt;
+        if (f.halo) f.halo.scale.setScalar(3.9 + .5 * Math.sin(clock * 6));
         if (f.spark) f.spark.scale.setScalar(.9 + .35 * Math.sin(clock * 30) + Math.random() * .15);
       });
       halves.forEach((h) => {
@@ -393,8 +406,8 @@
         h.outer.position.set(wx(h.x), wy(h.y), 0); h.g.rotation.y = h.base + Math.sin(clock * 3 + h.ph) * h.sw; h.outer.rotation.z += h.wz * dt;
       });
       bits.forEach((b) => { b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.m.position.set(wx(b.x), wy(b.y), 20); b.m.material.opacity = Math.max(0, Math.min(1, b.life * 2)); b.m.scale.setScalar(b.sz * (.6 + b.life * .5)); });
-      sprites.forEach((p) => { p.life -= dt; const k = Math.max(0, p.life / p.max); p.s.material.opacity = p.op * (p.rot ? Math.min(1, k * 1.6) : k); if (p.grow) p.s.scale.setScalar(p.size * (1 + p.grow * (1 - k))); });
-      shake = Math.max(0, shake - dt);
+      sprites.forEach((p) => { p.life -= real; const k = Math.max(0, p.life / p.max); p.s.material.opacity = p.op * (p.rot ? Math.min(1, k * 1.6) : k); if (p.grow) p.s.scale.setScalar(p.size * (1 + p.grow * (1 - k))); });
+      shake = Math.max(0, shake - real);
       fruits = fruits.filter((f) => { const out = f.dead || (f.vy > 0 && f.y > H + f.r * 1.6) || (f.x < -f.r * 4 && f.vx < 0) || (f.x > W + f.r * 4 && f.vx > 0); if (out && !f.dead) scene.remove(f.mesh); return !out; });
       halves = halves.filter((h) => { const out = h.life <= 0 || h.y > H + h.r * 2; if (out) scene.remove(h.outer); return !out; });
       bits = bits.filter((b) => { if (b.life <= 0) { scene.remove(b.m); b.m.material.dispose(); return false; } return true; });
@@ -417,9 +430,11 @@
       fruits.forEach((f) => scene.remove(f.mesh)); halves.forEach((h) => scene.remove(h.outer));
       bits.forEach((b) => { scene.remove(b.m); b.m.material.dispose(); }); sprites.forEach((p) => { scene.remove(p.s); p.s.material.dispose(); });
       fruits = []; halves = []; bits = []; sprites = []; queue = []; strokes.forEach((k) => { k.pts = []; k.hits = 0; k.ribbons.forEach(([m]) => { m.visible = false; }); });
-      score = cut = bestCombo = bombHit = shake = 0; left = TIME; nextWave = 100; sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME; tm.classList.remove('last');
+      score = cut = bestCombo = bombHit = shake = slow = 0; box.classList.remove('slow');
+      gifts = [{ id: 'gold', at: rnd(28, 35) }, { id: 'ice', at: rnd(18, 26) }, { id: 'gold', at: rnd(7, 15) }];
+      left = TIME; nextWave = 100; sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME; tm.classList.remove('last');
       box.querySelectorAll('.pop').forEach((e) => e.remove());
-      $('#ovT').textContent = '🍉 과일 썰기'; $('#ovS').textContent = ''; $('#ovP').textContent = '40초 동안 과일을 쓱쓱 그어서 잘라요\n💣은 피해요!' + (best[lv] ? `\n🏆 최고 기록 ${best[lv]}점` : ''); $('#go').textContent = '시작!'; show('idle'); trackUi();
+      $('#ovT').textContent = '🍉 과일 썰기'; $('#ovS').textContent = ''; $('#ovP').textContent = '40초 동안 과일을 쓱쓱 그어서 잘라요\n💣은 피해요! 🌟황금 +5 ❄️얼음 천천히' + (best[lv] ? `\n🏆 최고 기록 ${best[lv]}점` : ''); $('#go').textContent = '시작!'; show('idle'); trackUi();
     }
     function begin() {
       if (state === 'pause') { countdown(); return; }
@@ -433,7 +448,7 @@
       $('#ovT').textContent = '⏸ 잠깐 멈춤'; $('#ovS').textContent = ''; $('#ovP').textContent = `⭐ ${score}점   ⏰ ${Math.max(0, Math.ceil(left))}초 남았어요`; $('#go').textContent = '계속하기'; show('pause'); trackUi();
     }
     function end() {
-      strokes.forEach((k) => { k.id = null; endSwipe(k); }); A_.stop(); queue = [];
+      strokes.forEach((k) => { k.id = null; endSwipe(k); }); A_.stop(); queue = []; slow = 0; box.classList.remove('slow');
       const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1, old = best[lv] || 0, isNew = old > 0 && score > old;
       if (score > old) { best[lv] = score; store.set('best', best); }
       starCount += st + M.bonus; store.set('stars', starCount); showStars(); sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
