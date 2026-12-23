@@ -11,7 +11,7 @@
   };
   const pick = (a) => a[(Math.random() * a.length) | 0];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  // 단계: 0 쉬움 / 1 보통 / 2 어려움. 단계가 오를수록 한 번에 나오는 과일 수(범위 안에서 무작위)와 폭탄 수가 늘고 더 빨라진다.
+  // 단계가 오를수록 한 번에 나오는 과일 수(범위 안에서 무작위)와 폭탄 수가 늘고 더 빨라진다.
   let soundOn = store.get('sound', true), musicOn = store.get('music', true), starCount = store.get('stars', 0);
   let level = store.get('lv4', store.get('level', store.get('hard', false) ? 2 : 0) + 1);   // 0 아주 쉬움 / 1 쉬움 / 2 보통 / 3 어려움 / 4 매우 어려움 (예전 저장값 0~2 는 한 칸씩 올려 읽는다)
   let trackSel = store.get('track', -1), lastTrack = -1;   // -1 = 판마다 다른 곡을 번갈아 들려준다
@@ -19,13 +19,14 @@
   const pickTrack = () => { if (trackSel >= 0) return trackSel; let t; do { t = (Math.random() * A_.tracks.length) | 0; } while (t === lastTrack && A_.tracks.length > 1); return t; }; A_.setEnabled(() => soundOn);
   const sfx = { tap: () => A_.tap(), pop: (k) => A_.slice(k), bad: () => A_.boom(), ok: () => A_.ok(), win: () => A_.win(), swish: () => A_.swish() };
   const TIME = 40;
+  // g 속도 / gap 등장 간격(ms) / wave 한 번에 나오는 개수 / bomb·maxBomb 폭탄 확률·한 번에 최대 / thr 별 3개·2개 점수 / bonus 보너스 별 / tol 판정 여유 / edge 모서리에서 나올 확률
+  //  폭탄 비율(전체 중): 5% → 5% → 13% → 17% → 22%,  별 3개: 나온 과일의 약 55 → 55 → 50 → 45 → 40%(콤보 점수 포함해서 채운다)
   const MODE = [
-    { g: 0.55, gap: 2000, wave: [1, 1], bomb: 0.03, maxBomb: 1, thr: [12, 6], bonus: 0, tol: 1.6, spin: .5 },   // 아주 쉬움: 아주 천천히 떠올라 천천히 떨어지고, 한 번에 하나씩, 판정도 넉넉
-    { g: 0.95, gap: 1300, wave: [1, 2], bomb: 0.05, maxBomb: 1, thr: [18, 9], bonus: 0, tol: 1.15, spin: 1 },
-    { g: 1.2, gap: 1000, wave: [2, 3], bomb: 0.14, maxBomb: 1, thr: [28, 14], bonus: 1, tol: 1.15, spin: 1 },
-    { g: 1.5, gap: 780, wave: [2, 5], bomb: 0.26, maxBomb: 2, thr: [42, 22], bonus: 2, tol: 1.15, spin: 1 },
-    // 매우 어려움: 가장 빠르고, 한 번에 3~6개, 폭탄 최대 2개, 위·왼쪽·오른쪽 모서리에서도 날아오거나 떨어진다(edge = 모서리에서 나올 확률)
-    { g: 2.1, gap: 680, wave: [3, 6], bomb: 0.19, maxBomb: 2, thr: [66, 36], bonus: 3, tol: 1.15, spin: 1.35, edge: 0.55 },
+    { name: '🐣 아주 쉬움', g: 0.55, gap: 2000, wave: [1, 1], bomb: 0.03, maxBomb: 1, thr: [10, 5], bonus: 0, tol: 1.6, spin: .5 },
+    { name: '🙂 쉬움', g: 0.95, gap: 1300, wave: [1, 2], bomb: 0.05, maxBomb: 1, thr: [22, 11], bonus: 0, tol: 1.15, spin: 1 },
+    { name: '⚡ 보통', g: 1.2, gap: 1000, wave: [2, 3], bomb: 0.14, maxBomb: 1, thr: [42, 22], bonus: 1, tol: 1.15, spin: 1 },
+    { name: '🔥 어려움', g: 1.5, gap: 780, wave: [2, 5], bomb: 0.15, maxBomb: 2, thr: [62, 32], bonus: 2, tol: 1.15, spin: 1 },
+    { name: '💀 매우 어려움', g: 2.1, gap: 680, wave: [3, 6], bomb: 0.19, maxBomb: 2, thr: [78, 40], bonus: 3, tol: 1.15, spin: 1.35, edge: 0.55 },
   ];
 
   // ───── 과일 모양: 반지름(r)-높이(y) 윤곽선. 아래(0,-)에서 위(0,+)까지 돌려서(Lathe) 만든다 ─────
@@ -119,22 +120,9 @@
     const pm = new T.PMREMGenerator(renderer), rt = pm.fromEquirectangular(tex); tex.dispose(); pm.dispose(); return rt.texture;
   }
 
-  function stripeTexture() {
-    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const c = cv.getContext('2d');
-    c.fillStyle = '#3aa95a'; c.fillRect(0, 0, 128, 8); c.fillStyle = '#1f7a3c';
-    for (let i = 0; i < 128; i += 16) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 8, 0); c.lineTo(i + 6, 8); c.lineTo(i + 2, 8); c.closePath(); c.fill(); }
-    const t = new T.CanvasTexture(cv); t.wrapS = 1000; t.wrapT = 1000; return t; // RepeatWrapping
-  }
-  function bumpTexture() { // 귤·키위 껍질의 오톨도톨한 느낌(밝기 얼룩)
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(0,0,0,${rnd(.04, .14)})`; c.beginPath(); c.arc(rnd(0, 128), rnd(0, 128), rnd(1, 3), 0, 6.3); c.fill(); }
-    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = 1000; return t;
-  }
-
   // 3D 자원(모양·재질)은 한 번만 만들어 모든 과일이 나눠 쓴다
   function buildAssets(renderer) {
     const A = { kinds: {}, shared: {} };
-    const bump = bumpTexture(), stripes = stripeTexture();
     const mat = (color, o) => new T.MeshPhysicalMaterial(Object.assign({ color, roughness: .5, metalness: 0 }, o || {}));
     ALL.forEach((k) => {
       const K = { k };
@@ -183,13 +171,13 @@
     return A;
   }
 
-  function startGame({ lv }) {
-    const M = MODE[lv];
+  // 화면(WebGL)과 3D 자원은 한 번만 만들고, 판마다 reset(단계)으로 비워서 다시 쓴다
+  function createGame() {
+    let lv = level, M = MODE[lv];
     const box = $('#box'), cv = $('#cv'), sc = $('#sc'), tm = $('#tm');
     let renderer;
     try { renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch (e) { renderer = null; }
-    if (!renderer) { $('#ovT').textContent = '😢 3D를 쓸 수 없어요'; $('#ovP').textContent = '다른 브라우저나 기기에서 열어 주세요'; $('#go').hidden = true; return { begin() {}, stop() {} }; }
-    $('#go').hidden = false;
+    if (!renderer) { $('#ovT').textContent = '😢 3D를 쓸 수 없어요'; $('#ovP').textContent = '다른 브라우저나 기기에서 열어 주세요'; $('#go').hidden = true; return null; }
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 50, 6000);
     scene.environment = (function () { try { return envTexture(renderer); } catch (e) { return null; } })();
     scene.add(new T.HemisphereLight('#dfe9ff', '#5a4a6a', .55));
@@ -198,15 +186,16 @@
     const A = buildAssets(renderer);
     const bg = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: A.bgTex })); bg.position.z = -400; scene.add(bg);
 
-    let W = 300, H = 300, running = false, score = 0, left = TIME, raf = 0, last = 0, nextWave = 0, clock = 0, shake = 0, tick = 0;
-    let fruits = [], halves = [], bits = [], sprites = [], trail = [];
-    let drawing = false, swipeHits = 0, swipeTimer = 0, camZ = 1000, lastSwish = 0;
-    const timers = new Set();
-    const later = (fn, ms) => { const x = setTimeout(() => { timers.delete(x); fn(); }, ms); timers.add(x); };
+    // state: idle(시작 전) → count(3·2·1) → play → done(결과). pause 는 멈춤(paused 에서 이어하면 다시 3·2·1)
+    let W = 300, H = 300, state = 'idle', score = 0, left = TIME, last = 0, nextWave = 0, clock = 0, shake = 0, count = 0, needMusic = false;
+    let cut = 0, bestCombo = 0, bombHit = 0;
+    let fruits = [], halves = [], bits = [], sprites = [], queue = [];
+    let camZ = 1000, lastSwish = 0;
     const wx = (x) => x - W / 2, wy = (y) => H / 2 - y;
 
     function resize() {
-      const r = box.getBoundingClientRect(); W = Math.max(120, Math.floor(r.width)); H = Math.max(120, Math.floor(r.height));
+      const r = box.getBoundingClientRect(), W0 = W, H0 = H; W = Math.max(120, Math.floor(r.width)); H = Math.max(120, Math.floor(r.height));
+      [fruits, halves, bits].forEach((l) => l.forEach((o) => { o.x *= W / W0; o.y *= H / H0; }));   // 도중에 화면을 돌려도 제자리에
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(W, H, false);
       camera.aspect = W / H; camZ = H / 2 / Math.tan((camera.fov * Math.PI) / 360); camera.position.set(0, 0, camZ); camera.updateProjectionMatrix();
       const s = (camZ + 400) / camZ; bg.scale.set(W * s * 1.06, H * s * 1.06, 1);
@@ -214,14 +203,19 @@
     const R = () => Math.max(26, Math.min(96, Math.min(W, H) * 0.105));   // 과일 반지름: 화면이 클수록 커진다(태블릿)
 
     // ───── 과일 만들기 ─────
-    function makeWhole(K, bomb) {
+    // 종류마다 견본을 하나만 만들고 복제한다(복제본은 도형·재질을 함께 쓰므로 그래픽 메모리가 쌓이지 않는다)
+    const molds = {};
+    const mold = (key, make) => (molds[key] = molds[key] || make()).clone();
+    const makeWhole = (K, bomb) => mold(bomb ? 'bomb' : K.k.id, () => buildWhole(K, bomb));
+    const halfParts = (K, side) => mold(K.k.id + side, () => buildHalf(K, side));
+    function buildWhole(K, bomb) {
       const g = new T.Group();
       if (bomb) {
         const b = new T.Mesh(A.bombBody, A.bombMat); g.add(b);
         const n = new T.Mesh(A.bombNeck, A.bombCapMat); n.position.y = 1.0; g.add(n);
         const f = new T.Mesh(A.fuse, A.fuseMat); g.add(f);
         const face = new T.Mesh(A.skullGeo, A.skull); face.position.z = 1.001; face.scale.setScalar(.8); g.add(face);
-        const sp = new T.Sprite(new T.SpriteMaterial({ map: A.glowTex, color: '#ffcf4a', blending: T.AdditiveBlending, depthTest: false, transparent: true })); sp.position.set(.3, 1.78, .1); sp.scale.setScalar(1.1); g.add(sp); g.userData.spark = sp;
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: A.glowTex, color: '#ffcf4a', blending: T.AdditiveBlending, depthTest: false, transparent: true })); sp.position.set(.3, 1.78, .1); sp.scale.setScalar(1.1); sp.name = 'spark'; g.add(sp);
         return g;
       }
       const k = K.k;
@@ -240,14 +234,14 @@
       }
       return g;
     }
-    function halfParts(K, side) {
+    function buildHalf(K, side) {
       const k = K.k, g = new T.Group();
       if (k.banana) {
         const pts = []; for (let i = 0; i <= 20; i++) pts.push(K.curve.getPoint(side < 0 ? (i / 20) * 0.5 : 0.5 + (i / 20) * 0.5));
         const c = new T.CatmullRomCurve3(pts), m = new T.Mesh(new T.TubeGeometry(c, 20, .26, 14), K.skin); g.add(m);
         const endIdx = side < 0 ? 20 : 0, p = pts[endIdx], tg = c.getTangent(side < 0 ? 1 : 0);
         const cap = new T.Mesh(new T.CircleGeometry(.26, 18), K.flesh); cap.position.copy(p); cap.lookAt(p.clone().add(tg)); g.add(cap);
-        g.userData.pivot = p; return g;
+        return g;
       }
       const m = new T.Mesh(K.half[side < 0 ? 0 : 1], K.skin); g.add(m);
       const cap = new T.Mesh(K.capGeo, K.capMat); cap.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2; cap.position.x = 0; g.add(cap);
@@ -270,11 +264,11 @@
       }
       const mesh = makeWhole(K, bomb); const sc0 = r * (mesh.userData.big ? .8 : 1); mesh.scale.setScalar(bomb ? r * .82 : sc0);
       mesh.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); scene.add(mesh);
-      fruits.push({ x, y, vx, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, K, bomb, w: [rnd(-3, 3) * M.spin, rnd(-3, 3) * M.spin, rnd(-2, 2) * M.spin] });
+      fruits.push({ x, y, vx, vy, g, r: bomb ? r * .85 : r * (mesh.userData.big ? 1.05 : 1), mesh, spark: bomb ? mesh.getObjectByName('spark') : null, K, bomb, w: [rnd(-3, 3) * M.spin, rnd(-3, 3) * M.spin, rnd(-2, 2) * M.spin] });
     }
     function spawnWave() {
       const n = M.wave[0] + ((Math.random() * (M.wave[1] - M.wave[0] + 1)) | 0); let bombs = 0;
-      for (let i = 0; i < n; i++) { const b = bombs < M.maxBomb && Math.random() < M.bomb * (n >= 4 ? 1.3 : 1); if (b) bombs++; later(() => { if (running) launch(b); }, i * 130); }
+      for (let i = 0; i < n; i++) { const b = bombs < M.maxBomb && Math.random() < M.bomb * (n >= 4 ? 1.3 : 1); if (b) bombs++; queue.push({ at: clock + i * .13, b }); }
     }
 
     // ───── 효과 ─────
@@ -290,18 +284,17 @@
       }
     }
     function pop(text, x, y, cls) {
-      const e = document.createElement('div'); e.className = 'pop ' + (cls || ''); e.textContent = text; e.style.left = x + 'px'; e.style.top = y + 'px'; box.append(e); later(() => e.remove(), 1000);
+      const e = document.createElement('div'); e.className = 'pop ' + (cls || ''); e.textContent = text; e.style.left = x + 'px'; e.style.top = y + 'px'; box.append(e); setTimeout(() => e.remove(), 1000);
     }
-    function slice(f) {
+    function slice(f, a) {   // a = 칼이 지나간 방향
       f.dead = true; scene.remove(f.mesh);
       if (f.bomb) {
-        score = Math.max(0, score - 3); sfx.bad(); shake = .45;
+        score = Math.max(0, score - 3); bombHit++; sfx.bad(); shake = .45;
         addSprite(A.flashTex, '#ffffff', f.x, f.y, f.r * 7, .35, { add: true, grow: 2, ro: 5 }); addSprite(A.glowTex, '#ff9a2e', f.x, f.y, f.r * 4, .6, { add: true, grow: 3, ro: 4 });
         drops(f, '#ffb02e', 18, 520); drops(f, '#555a66', 10, 420);
         pop('💥 -3', f.x, f.y, 'bad');
       } else {
-        score++; swipeHits++; sfx.pop(f.K.k.id);
-        const a = trail.length > 1 ? Math.atan2(trail[trail.length - 1].y - trail[trail.length - 2].y, trail[trail.length - 1].x - trail[trail.length - 2].x) : 0;
+        score++; cut++; sfx.pop(f.K.k.id);
         const nx = -Math.sin(a), ny = Math.cos(a); // 칼날과 수직 방향(위: 화면 아래쪽 y)
         [-1, 1].forEach((s) => {
           const g = halfParts(f.K, s), outer = new T.Group(); outer.add(g); outer.scale.copy(f.mesh.scale); outer.position.copy(f.mesh.position);
@@ -315,24 +308,41 @@
         pop('+1', f.x, f.y - f.r * .6);
       }
       sc.textContent = '⭐ ' + score;
-      clearTimeout(swipeTimer);
-      swipeTimer = setTimeout(() => { if (swipeHits >= 3) { score += swipeHits; sc.textContent = '⭐ ' + score; pop(`콤보 ${swipeHits}! +${swipeHits}`, W / 2, H * .3, 'combo'); sfx.ok(); } swipeHits = 0; }, 260);
     }
     function hit(f, a, b) {
       const vx = b.x - a.x, vy = b.y - a.y, l2 = vx * vx + vy * vy, t = l2 ? Math.max(0, Math.min(1, ((f.x - a.x) * vx + (f.y - a.y) * vy) / l2)) : 0;
       const px = a.x + vx * t - f.x, py = a.y + vy * t - f.y; return px * px + py * py <= f.r * f.r * M.tol;
     }
-    function addPoint(e) {
-      const r = cv.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top, t: clock }, a = trail[trail.length - 1] || p;
-      trail.push(p); if (trail.length > 16) trail.shift();
-      if (running && drawing && Math.hypot(p.x - a.x, p.y - a.y) > 14 && clock - lastSwish > .16) { lastSwish = clock; sfx.swish(); }
-      if (!running) return;
-      for (const f of fruits) if (!f.dead && hit(f, a, p)) slice(f);
+    // ───── 칼질: 손가락(포인터)마다 따로 센다 ─────
+    //  한 번 긋기 = 한 방향으로 지나가는 동안. 되돌아오거나 멈추면 끊고 새로 센다(마구 문질러서는 콤보가 쌓이지 않는다)
+    const strokes = [];   // { id(놓으면 null), pts, hits, dir, moved, a, ribbons }
+    function endSwipe(k) {
+      const n = k.hits; k.hits = 0; if (n < 3) return;
+      score += n; bestCombo = Math.max(bestCombo, n); sc.textContent = '⭐ ' + score; pop(`콤보 ${n}! +${n}`, W / 2, H * .3, 'combo'); sfx.ok();
     }
-    const onDown = (e) => { e.preventDefault(); drawing = true; trail = []; try { cv.setPointerCapture(e.pointerId); } catch (x) {} addPoint(e); };
-    const onMove = (e) => { if (!drawing) return; e.preventDefault(); const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; (list.length ? list : [e]).forEach(addPoint); };
-    const onUp = () => { drawing = false; };
-    cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp); cv.addEventListener('lostpointercapture', onUp);
+    function addPoint(k, e) {
+      const r = cv.getBoundingClientRect(), p = { x: e.clientX - r.left, y: e.clientY - r.top, t: clock }, a = k.pts[k.pts.length - 1] || k.at || p;
+      const dx = p.x - a.x, dy = p.y - a.y, d = Math.hypot(dx, dy);
+      if (k.at && d < 5) return;   // 가만히 대고만 있는 손가락은 자르지 않는다
+      if (d) {
+        const ux = dx / d, uy = dy / d;
+        if (k.dir && k.dir.x * ux + k.dir.y * uy < -.2) { endSwipe(k); k.dir = null; }
+        const v = k.dir ? { x: k.dir.x * .6 + ux * .4, y: k.dir.y * .6 + uy * .4 } : { x: ux, y: uy }, l = Math.hypot(v.x, v.y) || 1;
+        k.dir = { x: v.x / l, y: v.y / l }; k.a = Math.atan2(dy, dx);
+      }
+      k.at = p; k.moved = clock; k.pts.push(p); if (k.pts.length > 24) k.pts.shift();
+      if (state !== 'play') return;
+      if (d > 14 && clock - lastSwish > .16) { lastSwish = clock; sfx.swish(); }
+      for (const f of fruits) if (!f.dead && hit(f, a, p)) { slice(f, k.a); if (!f.bomb) k.hits++; }
+    }
+    const byId = (e) => strokes.find((k) => k.id === e.pointerId);
+    const onDown = (e) => {
+      e.preventDefault(); const k = strokes.find((q) => q.id === null); if (!k || byId(e)) return;
+      Object.assign(k, { id: e.pointerId, pts: [], hits: 0, dir: null, at: null, a: 0, moved: clock }); try { cv.setPointerCapture(e.pointerId); } catch (x) {} addPoint(k, e);
+    };
+    const onMove = (e) => { const k = byId(e); if (!k) return; e.preventDefault(); const list = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (list.length ? list : [e]).forEach((q) => addPoint(k, q)); };
+    const onUp = (e) => { const k = byId(e); if (k) { k.id = null; endSwipe(k); } };
+    cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => cv.addEventListener(t, onUp));
 
     // 칼자국: 두 겹 띠(밝은 파랑 + 흰 심지)를 매 프레임 다시 만든다
     function ribbon(color, op) {
@@ -340,9 +350,10 @@
       const idx = []; for (let i = 0; i < 39; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } geo.setIndex(idx);
       const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity: op, depthTest: false, blending: T.AdditiveBlending, side: T.DoubleSide })); m.frustumCulled = false; m.renderOrder = 10; scene.add(m); return m;
     }
-    const rb1 = ribbon('#6fc3ff', .9), rb2 = ribbon('#ffffff', 1);
-    function fillRibbon(m, w) {
-      const pts = trail.filter((p) => clock - p.t < .25), pos = m.geometry.attributes.position, n = pts.length;
+    for (let i = 0; i < 4; i++) strokes.push({ id: null, pts: [], hits: 0, dir: null, at: null, a: 0, moved: 0, ribbons: [[ribbon('#6fc3ff', .9), 12], [ribbon('#ffffff', 1), 4.5]] });   // 네 손가락까지
+    function fillRibbon(m, w, pts) {
+      m.visible = pts.length > 1; if (!m.visible) return;
+      const pos = m.geometry.attributes.position, n = pts.length;
       for (let i = 0; i < 40; i++) {
         const p = pts[Math.min(i, n - 1)] || { x: 0, y: 0, t: -9 }, q = pts[Math.min(i + 1, n - 1)] || p, pr = pts[Math.max(i - 1, 0)] || p;
         let dx = q.x - pr.x, dy = q.y - pr.y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
@@ -352,13 +363,30 @@
       pos.needsUpdate = true;
     }
 
-    function step(ts) {
-      const dt = Math.min(0.05, (ts - (last || ts)) / 1000); last = ts; clock += dt;
-      if (running) { nextWave -= dt * 1000; if (nextWave <= 0) { spawnWave(); nextWave = M.gap * rnd(.8, 1.3); } }
+    // 화면이 느린 기기에서도 게임 속도와 40초가 어긋나지 않게, 지나간 시간을 0.05초 이하로 잘라 여러 번 계산한다
+    function frame(ts) {
+      let dt = Math.min(.25, (ts - (last || ts)) / 1000); last = ts;
+      if (state === 'count') tickCount(dt);
+      else if (state !== 'pause') for (; dt > 0; dt -= .05) step(Math.min(.05, dt));
+      camera.position.x = shake > 0 ? (Math.random() - .5) * 16 * shake : 0; camera.position.y = shake > 0 ? (Math.random() - .5) * 16 * shake : 0;
+      renderer.render(scene, camera); requestAnimationFrame(frame);
+    }
+    function tickCount(dt) {
+      const before = Math.ceil(count / .7); count -= dt; const now = Math.ceil(count / .7);
+      if (count <= 0) { state = 'play'; pop('시작!', W / 2, H * .45, 'count'); playMusic(); } else if (now !== before) { pop(String(now), W / 2, H * .45, 'count'); sfx.tap(); }
+    }
+    function step(dt) {
+      clock += dt;
+      if (state === 'play') {
+        const l0 = Math.ceil(left); left -= dt; if (Math.ceil(left) !== l0) { const l = Math.max(0, Math.ceil(left)); tm.textContent = '⏰ ' + l; tm.classList.toggle('last', l <= 5); }
+        if (left <= 0) { end(); return; }
+        nextWave -= dt * 1000; if (nextWave <= 0) { spawnWave(); nextWave = M.gap * rnd(.8, 1.3); }
+        queue = queue.filter((q) => { if (q.at > clock) return true; launch(q.b); return false; });
+      }
       fruits.forEach((f) => {
         f.vy += f.g * dt; f.x += f.vx * dt; f.y += f.vy * dt;
         f.mesh.position.set(wx(f.x), wy(f.y), 0); f.mesh.rotation.x += f.w[0] * dt; f.mesh.rotation.y += f.w[1] * dt; f.mesh.rotation.z += f.w[2] * dt;
-        if (f.mesh.userData.spark) f.mesh.userData.spark.scale.setScalar(.9 + .35 * Math.sin(clock * 30) + Math.random() * .15);
+        if (f.spark) f.spark.scale.setScalar(.9 + .35 * Math.sin(clock * 30) + Math.random() * .15);
       });
       halves.forEach((h) => {
         h.vy += h.g_ * dt; h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt;
@@ -371,58 +399,70 @@
       halves = halves.filter((h) => { const out = h.life <= 0 || h.y > H + h.r * 2; if (out) scene.remove(h.outer); return !out; });
       bits = bits.filter((b) => { if (b.life <= 0) { scene.remove(b.m); b.m.material.dispose(); return false; } return true; });
       sprites = sprites.filter((p) => { if (p.life <= 0) { scene.remove(p.s); p.s.material.dispose(); return false; } return true; });
-      trail = trail.filter((p) => clock - p.t < .25);
-      fillRibbon(rb1, 12); fillRibbon(rb2, 4.5);
-      camera.position.x = shake > 0 ? (Math.random() - .5) * 16 * shake : 0; camera.position.y = shake > 0 ? (Math.random() - .5) * 16 * shake : 0;
-      renderer.render(scene, camera); raf = requestAnimationFrame(step);
+      strokes.forEach((k) => {
+        k.pts = k.pts.filter((p) => clock - p.t < .25); if (k.hits && clock - k.moved > .15) { endSwipe(k); k.dir = null; }
+        k.ribbons.forEach(([m, w]) => fillRibbon(m, w, k.pts));
+      });
+    }
+
+    // ───── 진행 ─────
+    const show = (st) => { state = st; document.body.classList.toggle('playing', st === 'count' || st === 'play' || st === 'pause'); document.body.classList.toggle('paused', st === 'pause'); $('#over').hidden = st === 'count' || st === 'play'; $('#quit').hidden = st !== 'pause'; };
+    function playMusic() {
+      if (!musicOn) { A_.stop(); return; }
+      if (needMusic) { needMusic = false; lastTrack = pickTrack(); A_.start(musLv(lv), lastTrack, tempoOf(lv)); } else A_.resume();
+    }
+    function countdown() { count = 2.1; show('count'); pop('3', W / 2, H * .45, 'count'); sfx.tap(); }
+    function reset(l) {
+      lv = l; M = MODE[lv]; A_.stop(); needMusic = true;
+      fruits.forEach((f) => scene.remove(f.mesh)); halves.forEach((h) => scene.remove(h.outer));
+      bits.forEach((b) => { scene.remove(b.m); b.m.material.dispose(); }); sprites.forEach((p) => { scene.remove(p.s); p.s.material.dispose(); });
+      fruits = []; halves = []; bits = []; sprites = []; queue = []; strokes.forEach((k) => { k.pts = []; k.hits = 0; k.ribbons.forEach(([m]) => { m.visible = false; }); });
+      score = cut = bestCombo = bombHit = shake = 0; left = TIME; nextWave = 100; sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME; tm.classList.remove('last');
+      box.querySelectorAll('.pop').forEach((e) => e.remove());
+      $('#ovT').textContent = '🍉 과일 썰기'; $('#ovS').textContent = ''; $('#ovP').textContent = '40초 동안 과일을 쓱쓱 그어서 잘라요\n💣은 피해요!' + (best[lv] ? `\n🏆 최고 기록 ${best[lv]}점` : ''); $('#go').textContent = '시작!'; show('idle'); trackUi();
     }
     function begin() {
-      $('#over').hidden = true; running = true; window.aieduLog && aieduLog('start', 'fruit'); sfx.tap(); if (musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(musLv(lv), lastTrack, tempoOf(lv)); } score = 0; left = TIME; nextWave = 300;
-      sc.textContent = '⭐ 0'; tm.textContent = '⏰ ' + TIME;
-      tick = setInterval(() => { left--; tm.textContent = '⏰ ' + left; if (left <= 0) end(); }, 1000);
+      if (state === 'pause') { countdown(); return; }
+      if (state === 'done') reset(lv);
+      if (state !== 'idle') return;
+      A_.ctx(); window.aieduLog && aieduLog('start', 'fruit'); countdown();
+    }
+    function pause() {
+      if (state !== 'play' && state !== 'count') return;
+      strokes.forEach((k) => { k.id = null; endSwipe(k); }); A_.pause();
+      $('#ovT').textContent = '⏸ 잠깐 멈춤'; $('#ovS').textContent = ''; $('#ovP').textContent = `⭐ ${score}점   ⏰ ${Math.max(0, Math.ceil(left))}초 남았어요`; $('#go').textContent = '계속하기'; show('pause'); trackUi();
     }
     function end() {
-      running = false; clearInterval(tick); drawing = false; A_.stop();
-      const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1;
-      starCount += st + M.bonus; store.set('stars', starCount); $('#stars').textContent = '⭐ ' + starCount; sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
-      $('#ovT').textContent = '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
-      $('#ovP').textContent = score + '점!' + (M.bonus ? ` ${lv === 2 ? '⚡ 보통' : lv === 3 ? '🔥 어려움' : '💀 매우 어려움'} 보너스 ⭐ +${M.bonus}` : ''); $('#go').textContent = '다음 판'; $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); $('#over').dataset.done = '1'; $('#over').hidden = false;
+      strokes.forEach((k) => { k.id = null; endSwipe(k); }); A_.stop(); queue = [];
+      const st = score >= M.thr[0] ? 3 : score >= M.thr[1] ? 2 : 1, old = best[lv] || 0, isNew = old > 0 && score > old;
+      if (score > old) { best[lv] = score; store.set('best', best); }
+      starCount += st + M.bonus; store.set('stars', starCount); showStars(); sfx.win(); window.aieduLog && aieduLog('finish', 'fruit');
+      $('#ovT').textContent = isNew ? '🏆 신기록이에요! 🎉' : '참 잘했어요! 🎉'; $('#ovS').textContent = '⭐'.repeat(st) + '☆'.repeat(3 - st);
+      $('#ovP').textContent = `${score}점!` + (best[lv] ? `  🏆 최고 ${best[lv]}점` : '') + `\n🍉 자른 과일 ${cut}` + (bestCombo ? `  ✨ 최고 콤보 ${bestCombo}` : '') + (bombHit ? `  💣 ${bombHit}` : '') + (M.bonus ? `\n${M.name} 보너스 ⭐ +${M.bonus}` : '');
+      $('#go').textContent = '다음 판'; show('done'); trackUi();
     }
-    resize(); const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null; if (ro) ro.observe(box); else addEventListener('resize', resize);
-    raf = requestAnimationFrame(step);
-    return {
-      begin,
-      stop() {
-        running = false; clearInterval(tick); A_.stop(); clearTimeout(swipeTimer); timers.forEach(clearTimeout); cancelAnimationFrame(raf);
-        if (ro) ro.disconnect(); else removeEventListener('resize', resize);
-        cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('pointerup', onUp); cv.removeEventListener('pointercancel', onUp); cv.removeEventListener('lostpointercapture', onUp);
-        box.querySelectorAll('.pop').forEach((e) => e.remove());
-        scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); });
-        renderer.dispose(); try { renderer.forceContextLoss(); } catch (e) {}
-      },
-    };
+    resize(); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(box); else addEventListener('resize', resize);
+    requestAnimationFrame(frame);
+    return { begin, pause, reset, retrack() { needMusic = true; }, busy: () => state === 'play' || state === 'count' || state === 'pause' };
   }
 
-  const over = $('#over');
+  const best = store.get('best', []);   // 단계별 최고 점수
   function showStars() { $('#stars').textContent = '⭐ ' + starCount; }
   const MB = ['#mVeasy', '#mEasy', '#mNormal', '#mHard', '#mXhard'];
   function setMode(l) { level = l; store.set('lv4', l); MB.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === l))); }
   function setAudioUi() { $('#btnSound').textContent = soundOn ? '🔊' : '🔇'; $('#btnMusic').textContent = musicOn ? '🎵' : '🎶'; $('#btnMusic').setAttribute('aria-pressed', String(musicOn)); $('#btnMusic').classList.toggle('off', !musicOn); }
-  let cur = null;
-  function fresh() {
-    over.dataset.done = ''; if (cur) cur.stop();
-    // 같은 캔버스에서 WebGL 컨텍스트를 새로 만들 수 없으므로 캔버스를 통째로 바꾼다
-    const old = $('#cv'), nu = old.cloneNode(false); old.replaceWith(nu);
-    cur = startGame({ lv: level }); $('#ovT').textContent = '🍉 과일 썰기'; $('#ovS').textContent = '';
-    $('#ovP').textContent = '40초 동안 과일을 쓱쓱 그어서 잘라요\n💣은 피해요!'; $('#go').textContent = '시작!'; over.hidden = false; $('#sc').textContent = '⭐ 0'; $('#tm').textContent = '⏰ ' + TIME;
-  }
-  $('#go').addEventListener('click', () => { if (!cur || over.dataset.done === '1') fresh(); cur.begin(); });
-  MB.forEach((id, i) => $(id).addEventListener('click', () => { sfx.tap(); setMode(i); fresh(); }));
-  $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); setAudioUi(); });
-  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); if (!musicOn) A_.stop(); else if (cur && $('#over').hidden) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(musLv(level), lastTrack, tempoOf(level)); } });
+  function trackUi() { const n = trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]; $('#btnTrack').setAttribute('aria-label', '음악 고르기: ' + n); $('#trk').textContent = '🎼 ' + n; }
+  setAudioUi(); setMode(level); showStars(); trackUi();
+  const game = createGame(); if (!game) return;
+  game.reset(level);
+  $('#go').addEventListener('click', game.begin);
+  $('#quit').addEventListener('click', () => { sfx.tap(); game.reset(level); });
+  $('#btnPause').addEventListener('click', () => { sfx.tap(); game.pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) game.pause(); });   // 다른 앱·탭으로 가면 멈춘다
+  MB.forEach((id, i) => $(id).addEventListener('click', () => { if (game.busy()) return; sfx.tap(); setMode(i); game.reset(i); }));
+  // 소리·음악 단추는 시작 전과 멈춤 화면에만 있다. 음악은 이어서 할 때 다시 나온다
+  $('#btnSound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); setAudioUi(); sfx.tap(); });
+  $('#btnMusic').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); setAudioUi(); sfx.tap(); if (musicOn) game.retrack(); });
+  $('#btnTrack').addEventListener('click', () => { sfx.tap(); trackSel = trackSel + 1 >= A_.tracks.length ? -1 : trackSel + 1; store.set('track', trackSel); game.retrack(); trackUi(); });
   if (/\/funin\/?(index\.html)?$/.test(location.pathname)) $('#btnBack').hidden = false;   // 허브 안(/funin/)에서 열렸을 때만 '놀이터로' 단추를 보인다
-  function trackUi() { $('#btnTrack').setAttribute('aria-label', '음악 고르기: ' + (trackSel < 0 ? '자동' : A_.tracks[trackSel])); if (!$('#over').hidden || !running_()) $('#trk').textContent = '🎼 ' + (trackSel < 0 ? '자동(번갈아)' : A_.tracks[trackSel]); }
-  const running_ = () => !!cur && $('#over').hidden;
-  $('#btnTrack').addEventListener('click', () => { sfx.tap(); trackSel = trackSel + 1 >= A_.tracks.length ? -1 : trackSel + 1; store.set('track', trackSel); if (running_() && musicOn) { lastTrack = pickTrack(); $('#trk').textContent = '🎼 ' + A_.start(musLv(level), lastTrack, tempoOf(level)); } else trackUi(); });
-  setAudioUi(); trackUi(); setMode(level); showStars(); fresh();
 })();

@@ -7,7 +7,7 @@
 //   5 신나는 달리기 — 스윙 리듬 + 마림바, 밝은 장음계
 (function () {
   'use strict';
-  let tempoK = 1, ac = null, master = null, noiseBuf = null, timer = 0, nextT = 0, step = 0, bar = 0, level = 0, playing = false, cur = null;
+  let tempoK = 1, ac = null, master = null, bus = null, dest = null, noiseBuf = null, timer = 0, nextT = 0, step = 0, bar = 0, level = 0, playing = false, cur = null;
   let enabled = () => true;
 
   function ctx() {
@@ -20,7 +20,13 @@
     if (ac.state === 'suspended') ac.resume();
     return ac;
   }
-  const out = () => { const g = ac.createGain(); g.connect(master); return g; };
+  // 음악은 판마다 새로 만드는 bus 로, 효과음은 master 로 나간다(음악을 멈출 때 길게 끄는 음까지 함께 사라지게)
+  const out = () => { const g = ac.createGain(); g.connect(dest || master); return g; };
+  function closeBus() {
+    if (!bus) return; const b = bus, t = ac.currentTime; bus = null;
+    b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + .3); setTimeout(() => b.disconnect(), 600);
+  }
+  function openBus() { closeBus(); bus = ac.createGain(); bus.connect(master); }
   function env(g, t, a, d, v) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
   function noise(t, d, type, f0, f1, v, q) {
     const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q || 1;
@@ -131,7 +137,7 @@
   function pump() {
     if (!ac || !playing) return;
     const sec16 = 60 / (cur.bpm[level] * tempoK) / 4;
-    while (nextT < ac.currentTime + .15) { if (enabled()) playStep(nextT); else { step++; if (step % 16 === 0) bar++; } nextT += sec16; }
+    while (nextT < ac.currentTime + .15) { if (enabled()) { dest = bus; try { playStep(nextT); } finally { dest = null; } } else { step++; if (step % 16 === 0) bar++; } nextT += sec16; }
   }
 
   let rev = null;
@@ -145,8 +151,14 @@
     tracks: TRACKS.map((t) => t.name),
     setEnabled(fn) { enabled = fn; },
     // 곡 번호(0~4)로 시작한다. 곡 이름을 돌려준다.
-    start(lv, track, tempo) { if (!ctx()) return ''; this.stop(); level = lv; tempoK = tempo || 1; cur = TRACKS[((track % TRACKS.length) + TRACKS.length) % TRACKS.length]; step = 0; bar = 0; playing = true; master.gain.cancelScheduledValues(ac.currentTime); master.gain.value = .72; nextT = ac.currentTime + .1; timer = setInterval(pump, 25); return cur.name; },
-    stop() { playing = false; clearInterval(timer); timer = 0; if (ac && master) { master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(master.gain.value, ac.currentTime); master.gain.linearRampToValueAtTime(.72, ac.currentTime + .4); } },
+    start(lv, track, tempo) {
+      if (!ctx()) return ''; this.stop(); level = lv; tempoK = tempo || 1; cur = TRACKS[((track % TRACKS.length) + TRACKS.length) % TRACKS.length]; step = 0; bar = 0;
+      this.resume(); return cur.name;
+    },
+    // 잠깐 멈춤 / 멈춘 자리에서 이어서
+    pause() { playing = false; clearInterval(timer); timer = 0; if (ac) closeBus(); },
+    resume() { if (playing || !cur || !ctx()) return; openBus(); playing = true; nextT = ac.currentTime + .1; timer = setInterval(pump, 25); },
+    stop() { this.pause(); cur = null; },
     // 효과음(모두 enabled() 일 때만). 소리 파일 없이 잡음·필터로 실제 소리에 가깝게 합성한다.
     swish() { if (!enabled() || !ctx()) return; const t = ac.currentTime; noise(t, .14, 'bandpass', 1800, 5200, .09, 2.5); },
     // 과일 베기: 칼날 스치는 소리 + 과육이 갈라지는 촉촉한 소리 + 즙·씨 튀는 소리. 종류마다 질감이 다르다.
